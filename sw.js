@@ -1,6 +1,6 @@
 /* Service Worker – הטפסים שלי PWA (כולל עבודה בלי אינטרנט) */
 // הגרסה מתעדכנת אוטומטית (tools/sw-version.mjs) לפי תוכן כל הקבצים שנשמרים מראש
-const CACHE = "mmale-tfasim-badccb4364";
+const CACHE = "mmale-tfasim-d7431635bb";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -52,6 +52,7 @@ const PRECACHE = [
   "./surveys/config.js",
   "./surveys/parser.js",
   "./surveys/render.js",
+  "./surveys/hebdate.js",
   "./surveys/survey.css"
 ];
 // הספריות נשמרות בתוך האתר עצמו (lib/) ולא נטענות מ-CDN – כדי שאף שרת חיצוני לא יוכל להחליף אותן.
@@ -65,6 +66,7 @@ const LIBS = [
   "./lib/pdf.min.js",
   "./lib/pdf.worker.min.js",
   "./lib/pdf-lib.min.js",
+  "./lib/hebcal.min.js",
   "./lib/docx.umd.js",
   "./lib/exceljs.min.js",
   "./lib/html2canvas.min.js",

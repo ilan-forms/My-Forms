@@ -2,7 +2,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const R = window.SurveyRender, esc = R.esc;
 const sb = supabase.createClient(SURVEY_CFG.url, SURVEY_CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 const st = { user: null, surveys: [], counts: {}, ed: null, res: null, resRows: [], tab: "q" };
-const TYPES = { text: "תשובה פתוחה", short: "תשובה קצרה", scale: "סולם (1–5)", choice: "בחירה אחת", multi: "בחירה מרובה", list: "רשימה (כמה שורות)" };
+const TYPES = { text: "תשובה פתוחה", short: "תשובה קצרה", scale: "סולם (1–5)", choice: "בחירה אחת", multi: "בחירה מרובה", list: "רשימה (כמה שורות)", hdate: "תאריך פטירה (עברי + פרשת השבוע)" };
 const fillUrl = (id) => new URL("./?s=" + id, location.href).href;
 const toast = (t) => { const d = document.createElement("div"); d.className = "toast"; d.setAttribute("role", "status"); d.setAttribute("aria-live", "polite"); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); };
 const fmt = (d) => new Date(d).toLocaleString("he-IL", { day: "numeric", month: "numeric", year: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -171,7 +171,9 @@ function renderEditor() {
     <span class="lbl">שדה שם למילוי</span><select data-f="nameMode">
       <option value="optional"${d.nameMode === "optional" ? " selected" : ""}>שם אופציונלי</option>
       <option value="required"${d.nameMode === "required" ? " selected" : ""}>שם חובה</option>
-      <option value="none"${d.nameMode === "none" ? " selected" : ""}>בלי שם (אנונימי)</option></select></div>`;
+      <option value="none"${d.nameMode === "none" ? " selected" : ""}>בלי שם (אנונימי)</option></select>
+    <span class="lbl">כותרת שדה השם</span><input data-f="nameLabel" value="${esc(d.nameLabel || "")}" placeholder="שם">
+    <label class="chk"><input type="checkbox" data-f="exportMeta"${d.exportMeta === false ? "" : " checked"}> בייצוא לאקסל: עמודות מספר ותאריך מילוי</label></div>`;
   d.sections.forEach((s, si) => {
     h += `<div class="card edsec" data-si="${si}"><div class="edq-h"><b>חלק ${si + 1}</b><span>
       <button class="ico" data-e="secUp" title="הזזה למעלה">▲</button><button class="ico" data-e="secDown" title="הזזה למטה">▼</button><button class="ico" data-e="secDel" title="מחיקת החלק">🗑</button></span></div>
@@ -198,7 +200,7 @@ function renderEditor() {
 }
 $("#editor").addEventListener("input", (e) => {
   const t = e.target, d = st.ed.def; st.ed.dirty = true;
-  if (t.dataset.f) { d[t.dataset.f] = t.value; return; }
+  if (t.dataset.f) { d[t.dataset.f] = t.type === "checkbox" ? t.checked : t.value; return; }
   const sec = t.closest("[data-si]"); if (!sec) return; const s = d.sections[+sec.dataset.si];
   if (t.dataset.sf) { s[t.dataset.sf] = t.value; return; }
   const qe = t.closest("[data-qi]"); if (!qe || !t.dataset.qf) return; const q = s.questions[+qe.dataset.qi]; const k = t.dataset.qf;
@@ -257,7 +259,7 @@ async function openResults(s) {
 }
 document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { st.tab = b.dataset.tab; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b)); renderResults(); });
 const who = (r, i) => r.respondent_name ? r.respondent_name : "ממלא/ת " + (i + 1);
-const ansText = (q, v) => v == null ? "" : Array.isArray(v) ? (q.type === "list" ? v.filter(Boolean).map((x, i) => `${i + 1}. ${x}`).join("\n") : v.join(", ")) : String(v);
+const ansText = (q, v) => v == null ? "" : q.type === "hdate" ? (v.heb ? `${v.heb} · ${v.parasha}` : "") : Array.isArray(v) ? (q.type === "list" ? v.filter(Boolean).map((x, i) => `${i + 1}. ${x}`).join("\n") : v.join(", ")) : String(v);
 
 function renderResults() {
   const s = st.res, def = s.definition || {}, rows = st.resRows, qs = R.allQuestions(def);
@@ -301,10 +303,13 @@ $("#res").addEventListener("click", async (e) => {
 });
 $("#xlsx").onclick = () => {
   const s = st.res, def = s.definition || {}, qs = R.allQuestions(def);
-  const head = ["#", "שם", "תאריך", ...qs.map((q) => `${L(q)}. ${q.text}`)];
-  const data = [head, ...st.resRows.map((r, i) => [i + 1, r.respondent_name || "", fmt(r.created_at), ...qs.map((q) => ansText(q, r.answers[q.id]))])];
+  // תאריך פטירה → שתי עמודות: התאריך העברי, ופרשת השבוע שנקבעה לפיו. בלי עמודות מספר/תאריך מילוי כשביקשו.
+  const meta = def.exportMeta !== false, hasName = def.nameMode !== "none", qh = (q) => q.type === "hdate" ? `${q.text} (בלוח העברי)` : meta ? `${L(q)}. ${q.text}` : q.text;
+  const head = [...(meta ? ["#"] : []), ...(hasName ? [def.nameLabel || "שם"] : []), ...(meta ? ["תאריך"] : []), ...qs.flatMap((q) => q.type === "hdate" ? [qh(q), "פרשת השבוע"] : [qh(q)])];
+  const data = [head, ...st.resRows.map((r, i) => [...(meta ? [i + 1] : []), ...(hasName ? [r.respondent_name || ""] : []), ...(meta ? [fmt(r.created_at)] : []),
+    ...qs.flatMap((q) => { const v = r.answers[q.id]; return q.type === "hdate" ? [(v && v.heb) || "", (v && v.parasha) || ""] : [ansText(q, v)]; })])];
   const wb = XLSX.utils.book_new(); const ws = XLSX.utils.aoa_to_sheet(data);
-  ws["!cols"] = head.map((_, i) => ({ wch: i < 3 ? 14 : 40 })); ws["!views"] = [{ RTL: true }];
+  ws["!cols"] = head.map((h, i) => ({ wch: meta && i < 3 ? 14 : Math.min(40, Math.max(14, String(h).length + 4)) })); ws["!views"] = [{ RTL: true }];
   wb.Workbook = { Views: [{ RTL: true }] };
   XLSX.utils.book_append_sheet(wb, ws, "תשובות");
   const sc = qs.filter((q) => q.type === "scale");
