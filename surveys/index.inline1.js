@@ -20,6 +20,8 @@
 
   // שם הממלא נזכר מהמילוי הקודם (למשל מי שממלא כמה פעמים ברצף)
   try { const nm = localStorage.getItem("survey_name_" + id); if (nm && $("#respName") && !$("#respName").value) $("#respName").value = nm; } catch (e) {}
+  // שאלות שסומנו remember (למשל תאריך הלידה של הממלא) – ממולאות מראש במילוי הבא
+  try { const keep = JSON.parse(localStorage.getItem("survey_keep_" + id) || "null"); if (keep && !localStorage.getItem(draftKey)) R.fill(form, def, keep); } catch (e) {}
   $("#loading").hidden = true; form.hidden = false; $("#foot").hidden = false; $("#bar").hidden = false;
   const upd = () => {
     const ans = R.collect(form, def);
@@ -38,7 +40,9 @@
     const b = $("#send"); b.disabled = true; b.textContent = "שולח…";
     const { error } = await sb.from("survey_responses").insert({ survey_id: id, respondent_name: name || null, answers: ans });
     if (error) { b.disabled = false; b.textContent = "שליחת השאלון"; showAlert("השליחה לא הצליחה. התשובות שמורות במכשיר — בדקו את החיבור ונסו שוב."); return; }
-    try { localStorage.removeItem(draftKey); if (name) localStorage.setItem("survey_name_" + id, name); } catch (e) {}
+    try { localStorage.removeItem(draftKey); if (name) localStorage.setItem("survey_name_" + id, name);
+      const keep = {}; R.allQuestions(def).filter((q) => q.remember).forEach((q) => { if (ans[q.id] != null) keep[q.id] = ans[q.id]; });
+      if (Object.keys(keep).length) localStorage.setItem("survey_keep_" + id, JSON.stringify(keep)); } catch (e) {}
     if (def.doneText) $("#done p").textContent = def.doneText;
     if (def.againText) $("#again").textContent = def.againText;
     form.hidden = true; $("#foot").hidden = true; $("#bar").hidden = true; $("#done").hidden = false; scrollTo(0, 0);

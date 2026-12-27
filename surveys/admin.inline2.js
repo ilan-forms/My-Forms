@@ -2,7 +2,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const R = window.SurveyRender, esc = R.esc;
 const sb = supabase.createClient(SURVEY_CFG.url, SURVEY_CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 const st = { user: null, surveys: [], counts: {}, ed: null, res: null, resRows: [], tab: "q" };
-const TYPES = { text: "תשובה פתוחה", short: "תשובה קצרה", scale: "סולם (1–5)", choice: "בחירה אחת", multi: "בחירה מרובה", list: "רשימה (כמה שורות)", hdate: "תאריך פטירה (עברי + פרשת השבוע)" };
+const TYPES = { text: "תשובה פתוחה", short: "תשובה קצרה", scale: "סולם (1–5)", choice: "בחירה אחת", multi: "בחירה מרובה", list: "רשימה (כמה שורות)", hdate: "תאריך עברי (+ פרשת השבוע)" };
 const fillUrl = (id) => new URL("./?s=" + id, location.href).href;
 const toast = (t) => { const d = document.createElement("div"); d.className = "toast"; d.setAttribute("role", "status"); d.setAttribute("aria-live", "polite"); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); };
 const fmt = (d) => new Date(d).toLocaleString("he-IL", { day: "numeric", month: "numeric", year: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -311,7 +311,7 @@ async function openResults(s) {
 }
 document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { st.tab = b.dataset.tab; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b)); renderResults(); });
 const who = (r, i) => r.respondent_name ? r.respondent_name : "ממלא/ת " + (i + 1);
-const ansText = (q, v) => v == null ? "" : q.type === "hdate" ? (v.heb ? `${v.heb} · ${v.parasha}` : "") : Array.isArray(v) ? (q.type === "list" ? v.filter(Boolean).map((x, i) => `${i + 1}. ${x}`).join("\n") : v.join(", ")) : String(v);
+const ansText = (q, v) => v == null ? "" : q.type === "hdate" ? (v.heb ? v.heb + (q.parasha === false ? "" : ` · ${v.parasha}`) : "") : Array.isArray(v) ? (q.type === "list" ? v.filter(Boolean).map((x, i) => `${i + 1}. ${x}`).join("\n") : v.join(", ")) : String(v);
 
 function renderResults() {
   const s = st.res, def = s.definition || {}, rows = st.resRows, qs = R.allQuestions(def);
@@ -356,16 +356,18 @@ $("#res").addEventListener("click", async (e) => {
 $("#xlsx").onclick = () => {
   const s = st.res, def = s.definition || {}, qs = R.allQuestions(def);
   // תאריך פטירה → שתי עמודות: התאריך העברי, ופרשת השבוע שנקבעה לפיו. בלי עמודות מספר/תאריך מילוי כשביקשו.
-  const meta = def.exportMeta !== false, hasName = def.nameMode !== "none", qh = (q) => q.type === "hdate" ? `${q.text} (בלוח העברי)` : meta ? `${L(q)}. ${q.text}` : q.text;
+  const meta = def.exportMeta !== false, hasName = def.nameMode !== "none", qh = (q) => q.col ? q.col : q.type === "hdate" ? `${q.text} (בלוח העברי)` : meta ? `${L(q)}. ${q.text}` : q.text;
   // כשיש בשאלון תאריך פטירה: הטבלה ממוינת לפי החודשים העבריים (תשרי … אלול) ואז לפי היום, עם עמודת "חודש" בהתחלה
-  const hq = qs.find((q) => q.type === "hdate"), HDx = window.HebDate;
+  // המיון לפי חודש נעשה לפי שאלת התאריך שסומנה monthSort (למשל תאריך הפטירה), ואם אין – לפי שאלת התאריך הראשונה
+  const hq = qs.find((q) => q.type === "hdate" && q.monthSort) || qs.find((q) => q.type === "hdate"), HDx = window.HebDate;
+  const hasPar = (q) => q.type === "hdate" && q.parasha !== false;
   const hinfo = (r) => { const v = hq && r.answers[hq.id]; if (!v || !HDx) return null; const c = HDx.compute(v); return c && !c.err ? c : null; };
   let rows = st.resRows.map((r, i) => ({ r, i, h: hinfo(r) }));
   if (hq) rows.sort((a, b) => (a.h ? 0 : 1) - (b.h ? 0 : 1) || (a.h && b.h ? HDx.monthOrder(a.h.hm) - HDx.monthOrder(b.h.hm) || a.h.hd - b.h.hd : 0) || a.i - b.i);
   const mCol = !!hq;
-  const head = [...(mCol ? ["חודש"] : []), ...(meta ? ["#"] : []), ...(hasName ? [def.nameLabel || "שם"] : []), ...(meta ? ["תאריך"] : []), ...qs.flatMap((q) => q.type === "hdate" ? [qh(q), "פרשת השבוע"] : [qh(q)])];
+  const head = [...(mCol ? ["חודש"] : []), ...(meta ? ["#"] : []), ...(hasName ? [def.nameLabel || "שם"] : []), ...(meta ? ["תאריך"] : []), ...qs.flatMap((q) => hasPar(q) ? [qh(q), "פרשת השבוע"] : [qh(q)])];
   const data = [head, ...rows.map(({ r, i, h }) => [...(mCol ? [h ? h.month : ""] : []), ...(meta ? [i + 1] : []), ...(hasName ? [r.respondent_name || ""] : []), ...(meta ? [fmt(r.created_at)] : []),
-    ...qs.flatMap((q) => { const v = r.answers[q.id]; return q.type === "hdate" ? [(v && v.heb) || "", (v && v.parasha) || ""] : [ansText(q, v)]; })])];
+    ...qs.flatMap((q) => { const v = r.answers[q.id]; return hasPar(q) ? [(v && v.heb) || "", (v && v.parasha) || ""] : q.type === "hdate" ? [(v && v.heb) || ""] : [ansText(q, v)]; })])];
   const wb = XLSX.utils.book_new();
   // שורת כותרת עם שם השאלון מעל הטבלה
   const ws = XLSX.utils.aoa_to_sheet([[s.title], [], ...data]);

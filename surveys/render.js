@@ -43,10 +43,10 @@
   function yearOpts(sel) { if (!HD()) return ""; const cur = HD().thisYear(); let o = '<option value="">שנה</option>'; for (let y = cur; y >= cur - 120; y--) o += `<option value="${y}"${+sel === y ? " selected" : ""}>${HD().yearLabel(y)}</option>`; return o; }
   function hdateHtml(q) {
     const n = q.id;
-    return `<div class="hd">
+    return `<div class="hd" data-par="${q.parasha === false ? 0 : 1}">
       <div class="hd-mode" role="radiogroup"><label><input type="radio" name="${n}__m" value="heb" checked><span>תאריך עברי</span></label><label><input type="radio" name="${n}__m" value="greg"><span>תאריך לועזי</span></label></div>
       <div class="hd-heb"><select data-hd="d" aria-label="יום">${dayOpts()}</select><select data-hd="m" aria-label="חודש">${monthOpts(0)}</select><select data-hd="y" aria-label="שנה">${yearOpts()}</select></div>
-      <div class="hd-greg" hidden><input type="date" data-hd="greg" aria-label="תאריך לועזי"><label class="hd-night"><input type="checkbox" data-hd="night"><span>הפטירה הייתה אחרי השקיעה (התאריך העברי מתחלף בערב)</span></label></div>
+      <div class="hd-greg" hidden><input type="date" data-hd="greg" aria-label="תאריך לועזי"><label class="hd-night"><input type="checkbox" data-hd="night"><span>${esc(q.nightLabel || "אחרי השקיעה (התאריך העברי מתחלף בערב)")}</span></label></div>
       <div class="hd-out" aria-live="polite"></div></div>`;
   }
   function hdRead(box) {
@@ -59,9 +59,9 @@
   function hdShow(box) {
     const mode = (box.querySelector(".hd-mode input:checked") || {}).value;
     box.querySelector(".hd-heb").hidden = mode === "greg"; box.querySelector(".hd-greg").hidden = mode !== "greg";
-    const v = hdRead(box), out = box.querySelector(".hd-out");
+    const v = hdRead(box), out = box.querySelector(".hd-out"), withPar = box.dataset.par !== "0";
     out.className = "hd-out" + (v.err ? " err" : v.heb ? " ok" : "");
-    out.innerHTML = v.err ? esc(v.err) : v.heb ? `<b>${esc(v.heb)}</b> · ${esc(v.parasha)}${v.mode === "heb" ? ` <span class="muted">(${esc(v.gregTxt)})</span>` : ""}` : "";
+    out.innerHTML = v.err ? esc(v.err) : v.heb ? `<b>${esc(v.heb)}</b>${withPar ? ` · ${esc(v.parasha)}` : ""}${v.mode === "heb" ? ` <span class="muted">(${esc(v.gregTxt)})</span>` : ""}` : "";
   }
   function hdWire(el) {
     el.querySelectorAll(".hd").forEach((box) => {
