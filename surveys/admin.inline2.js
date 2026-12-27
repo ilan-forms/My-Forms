@@ -89,23 +89,36 @@ $("#ntfTest").onclick = async () => {
 /* ---------- רשימה ---------- */
 async function loadList() {
   view("List"); $("#list").innerHTML = '<div class="card empty">טוען…</div>';
-  const [{ data: sv, error }, { data: rs }] = await Promise.all([
-    sb.from("survey_forms").select("id,title,active,created_at,updated_at,definition").eq("owner", st.user.id).order("created_at", { ascending: false }),
-    sb.from("survey_responses").select("survey_id,created_at")
+  const myMail = String(st.user.email || "").toLowerCase();
+  const [{ data: sv, error }, { data: rs }, { data: shm }, { data: shOut }] = await Promise.all([
+    sb.from("survey_forms").select("id,owner,title,active,created_at,updated_at,definition").eq("owner", st.user.id).order("created_at", { ascending: false }),
+    sb.from("survey_responses").select("survey_id,created_at"),
+    myMail ? sb.from("survey_shares").select("survey_id").eq("email", myMail) : Promise.resolve({ data: [] }),
+    sb.from("survey_shares").select("survey_id,email")
   ]);
+  st.shares = {}; (shOut || []).forEach((x) => (st.shares[x.survey_id] = st.shares[x.survey_id] || []).push(x.email));
+  const sharedIds = [...new Set((shm || []).map((x) => x.survey_id))];
+  st.sharedSurveys = [];
+  if (sharedIds.length) { const { data: ss } = await sb.from("survey_forms").select("id,owner,title,active,created_at,updated_at,definition").in("id", sharedIds); st.sharedSurveys = (ss || []).filter((x) => x.owner !== st.user.id); }
   nfSync().catch(() => {});
   if (error) { $("#list").innerHTML = `<div class="card empty">שגיאה בטעינה: ${esc(error.message)}</div>`; return; }
   st.surveys = sv || []; st.counts = {};
   (rs || []).forEach((r) => { const c = st.counts[r.survey_id] || (st.counts[r.survey_id] = { n: 0, last: null }); c.n++; if (!c.last || r.created_at > c.last) c.last = r.created_at; });
   const want = new URLSearchParams(location.search).get("res");
-  if (want) { history.replaceState(null, "", location.pathname); const ws = st.surveys.find((x) => x.id === want); if (ws) { setTimeout(() => openResults(ws), 0); } }
-  if (!st.surveys.length) { $("#list").innerHTML = '<div class="card empty">עוד אין שאלונים. אפשר להעלות קובץ Word של שאלון ולהפוך אותו לשאלון מקוון.</div>'; return; }
-  $("#list").innerHTML = st.surveys.map((s) => {
+  if (want) { history.replaceState(null, "", location.pathname); const ws = st.surveys.find((x) => x.id === want) || st.sharedSurveys.find((x) => x.id === want); if (ws) { setTimeout(() => openResults(ws), 0); } }
+  const sharedHtml = st.sharedSurveys.length ? `<h2 class="grp">🤝 שותפו איתי</h2>` + st.sharedSurveys.map((s) => {
+    const c = st.counts[s.id] || { n: 0 };
+    return `<div class="card sv shared" data-id="${s.id}" data-shared="1"><h3>${esc(s.title)}</h3>
+      <div class="chips"><span class="chip">${c.n} תשובות</span>${c.last ? `<span class="chip">אחרונה: ${fmt(c.last)}</span>` : ""}<span class="chip off">צפייה וייצוא בלבד</span></div>
+      <div class="row"><button class="btn sm" data-a="res">תוצאות</button></div></div>`; }).join("") : "";
+  if (!st.surveys.length) { $("#list").innerHTML = (st.sharedSurveys.length ? "" : '<div class="card empty">עוד אין שאלונים. אפשר להעלות קובץ Word של שאלון ולהפוך אותו לשאלון מקוון.</div>') + sharedHtml; return; }
+  $("#list").innerHTML = (st.sharedSurveys.length ? `<h2 class="grp">השאלונים שלי</h2>` : "") + st.surveys.map((s) => {
     const c = st.counts[s.id] || { n: 0 }; const nq = R.allQuestions(s.definition || {}).length;
     return `<div class="card sv" data-id="${s.id}"><h3>${esc(s.title)}</h3>
       <div class="chips"><span class="chip ${s.active ? "on" : "off"}">${s.active ? "פתוח למילוי" : "סגור למילוי"}</span><span class="chip">${c.n} תשובות</span><span class="chip">${nq} שאלות</span>${c.last ? `<span class="chip">אחרונה: ${fmt(c.last)}</span>` : ""}</div>
       <div class="row">
         <button class="btn sm" data-a="res">תוצאות</button>
+        <button class="btn ghost sm" data-a="share">🤝 שיתוף תוצאות${(st.shares[s.id] || []).length ? ` (${st.shares[s.id].length})` : ""}</button>
         <button class="btn ghost sm" data-a="copy">העתקת קישור</button>
         <button class="btn ghost sm" data-a="wa">שליחה בוואטסאפ</button>
         <button class="btn ghost sm" data-a="open">פתיחת השאלון</button>
@@ -114,11 +127,12 @@ async function loadList() {
         <button class="btn danger sm" data-a="clear" ${c.n ? "" : "disabled"}>מחיקת התשובות</button>
         <button class="btn danger sm" data-a="del">מחיקת השאלון</button>
       </div></div>`;
-  }).join("");
+  }).join("") + sharedHtml;
 }
 $("#list").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-a]"); if (!b) return;
-  const id = b.closest("[data-id]").dataset.id; const s = st.surveys.find((x) => x.id === id); const a = b.dataset.a;
+  const id = b.closest("[data-id]").dataset.id; const s = st.surveys.find((x) => x.id === id) || st.sharedSurveys.find((x) => x.id === id); const a = b.dataset.a;
+  if (a === "share") return openShare(s);
   if (a === "copy") { await navigator.clipboard.writeText(fillUrl(id)).catch(() => prompt("העתיקו את הקישור:", fillUrl(id))); toast("הקישור הועתק"); }
   if (a === "wa") window.open("https://wa.me/?text=" + encodeURIComponent(`${s.title}\nאשמח שתמלאו את השאלון בקישור:\n${fillUrl(id)}`), "_blank");
   if (a === "open") window.open(fillUrl(id), "_blank");
@@ -135,6 +149,44 @@ $("#list").addEventListener("click", async (e) => {
     const { error } = await sb.from("survey_forms").delete().eq("id", id); if (error) showAlert(error.message); else toast("השאלון נמחק"); loadList();
   }
 });
+
+/* ---------- שיתוף תוצאות לפי מייל: הנמען נכנס לדף הזה עם המייל הזה ורואה את התוצאות (צפייה וייצוא בלבד) ---------- */
+const adminUrl = (id) => new URL("./admin.html?res=" + id, location.href).href;
+let shareS = null;
+async function openShare(s) { shareS = s; $("#shTitle").textContent = s.title; $("#shMail").value = ""; $("#shStatus").textContent = ""; $("#sh").hidden = false; await renderShares(); setTimeout(() => $("#shMail").focus(), 50); }
+async function renderShares() {
+  const { data, error } = await sb.from("survey_shares").select("id,email,created_at").eq("survey_id", shareS.id).order("created_at");
+  if (error) { $("#shList").innerHTML = `<div class="muted">${esc(error.message)}</div>`; return; }
+  st.shares[shareS.id] = (data || []).map((x) => x.email);
+  $("#shList").innerHTML = (data || []).length ? data.map((x) => `<div class="sh-row"><span dir="ltr">${esc(x.email)}</span><span class="row" style="gap:6px"><button class="btn ghost sm" data-shwa="${esc(x.email)}" title="שליחת הקישור בוואטסאפ">וואטסאפ</button><button class="ico" data-shdel="${x.id}" title="ביטול השיתוף" aria-label="ביטול השיתוף עם ${esc(x.email)}">✕</button></span></div>`).join("")
+    : '<div class="muted" style="font-size:14px">השאלון עוד לא שותף עם אף אחד.</div>';
+}
+const shMsg = () => `שיתפתי איתך את התוצאות של השאלון "${shareS.title}".\nכניסה עם המייל שלך (דרך Google או מייל וסיסמה):\n${adminUrl(shareS.id)}`;
+$("#shAdd").onclick = async () => {
+  const em = $("#shMail").value.trim().toLowerCase(), stt = $("#shStatus");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { stt.className = "status err"; stt.textContent = "נא להקליד כתובת מייל תקינה."; return; }
+  if (em === String(st.user.email || "").toLowerCase()) { stt.className = "status err"; stt.textContent = "זה המייל שלך – השאלון כבר שלך."; return; }
+  const { error } = await sb.from("survey_shares").insert({ survey_id: shareS.id, email: em });
+  if (error && !/duplicate|unique/i.test(error.message)) { stt.className = "status err"; stt.textContent = "השיתוף לא נשמר: " + error.message; return; }
+  stt.className = "status ok"; stt.textContent = `✓ שותף עם ${em}. עכשיו שלחו לו את הקישור לכניסה.`; $("#shMail").value = ""; renderShares();
+};
+$("#shMail").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#shAdd").click(); } });
+$("#shCopy").onclick = async () => { await navigator.clipboard.writeText(shMsg()).catch(() => prompt("העתיקו:", shMsg())); toast("ההודעה עם הקישור הועתקה"); };
+$("#shList").addEventListener("click", async (e) => {
+  const w = e.target.closest("[data-shwa]"); if (w) { window.open("https://wa.me/?text=" + encodeURIComponent(shMsg()), "_blank"); return; }
+  const d = e.target.closest("[data-shdel]"); if (!d) return;
+  if (!await askConfirm("לבטל את השיתוף? הוא לא יוכל לראות יותר את התוצאות.")) return;
+  const { error } = await sb.from("survey_shares").delete().eq("id", d.dataset.shdel); if (error) { showAlert(error.message); return; }
+  toast("השיתוף בוטל"); renderShares();
+});
+$("#shClose").onclick = () => { $("#sh").hidden = true; loadList(); };
+$("#signup").onclick = async () => {
+  const em = $("#email").value.trim(), pw = $("#pass").value, stt = $("#authStatus");
+  if (!em || pw.length < 8) { stt.className = "status err"; stt.textContent = "ליצירת חשבון: מייל וסיסמה של 8 תווים לפחות."; return; }
+  const { data, error } = await sb.auth.signUp({ email: em, password: pw, options: { emailRedirectTo: location.origin + location.pathname + location.search } });
+  if (error) { stt.className = "status err"; stt.textContent = "יצירת החשבון לא הצליחה: " + error.message; return; }
+  stt.className = "status ok"; stt.textContent = data.session ? "" : "✓ נשלח אליך מייל לאישור הכתובת. אחרי האישור אפשר להתחבר.";
+};
 
 /* ---------- שאלון חדש ---------- */
 $("#newBtn").onclick = () => { $("#paste").value = ""; $("#newStatus").textContent = ""; $("#file").value = ""; view("New"); };
@@ -289,7 +341,7 @@ function renderResults() {
     rows.forEach((r, i) => {
       h += `<div class="card"><div class="row" style="justify-content:space-between"><h2>${esc(who(r, i))}</h2><span class="muted" style="font-size:13px">${fmt(r.created_at)}</span></div>`;
       qs.forEach((q) => { const t = ansText(q, r.answers[q.id]); h += `<div class="rq"><div class="rq-t">${esc(L(q))}. ${esc(q.text)}</div><div class="ans">${t ? esc(t) : '<span class="muted">—</span>'}</div></div>`; });
-      h += `<div class="row" style="margin-top:8px"><button class="btn danger sm" data-del="${r.id}">מחיקת התשובה הזו</button></div></div>`;
+      h += (s.owner === st.user.id ? `<div class="row" style="margin-top:8px"><button class="btn danger sm" data-del="${r.id}">מחיקת התשובה הזו</button></div>` : "") + `</div>`;
     });
   }
   $("#res").innerHTML = h;
