@@ -36,7 +36,9 @@
       if (hd.abs() > new H.HDate().abs()) return { err: "התאריך עוד לא הגיע" };
     }
     const g = hd.greg();
-    return { heb: hd.renderGematriya(true), parasha: parasha(hd), gregTxt: `${g.getDate()}/${g.getMonth() + 1}/${g.getFullYear()}` };
+    return { hm: hd.getMonth(), hd: hd.getDate(), month: tr(hd.getMonthName()), heb: hd.renderGematriya(true), parasha: parasha(hd), gregTxt: `${g.getDate()}/${g.getMonth() + 1}/${g.getFullYear()}` };
   }
-  root.HebDate = { compute, months, thisYear, yearLabel, gem };
+  /* מיון לפי סדר החודשים בשנה העברית (תשרי … אלול); אדר, אדר א׳ ואדר ב׳ – יחד, באמצע */
+  const monthOrder = (m) => m >= 7 ? (m === 13 ? 5.5 : m - 7) : m + 6;
+  root.HebDate = { compute, monthOrder, months, thisYear, yearLabel, gem };
 })(typeof window !== "undefined" ? window : globalThis);

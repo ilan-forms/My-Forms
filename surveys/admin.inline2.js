@@ -357,11 +357,17 @@ $("#xlsx").onclick = () => {
   const s = st.res, def = s.definition || {}, qs = R.allQuestions(def);
   // תאריך פטירה → שתי עמודות: התאריך העברי, ופרשת השבוע שנקבעה לפיו. בלי עמודות מספר/תאריך מילוי כשביקשו.
   const meta = def.exportMeta !== false, hasName = def.nameMode !== "none", qh = (q) => q.type === "hdate" ? `${q.text} (בלוח העברי)` : meta ? `${L(q)}. ${q.text}` : q.text;
-  const head = [...(meta ? ["#"] : []), ...(hasName ? [def.nameLabel || "שם"] : []), ...(meta ? ["תאריך"] : []), ...qs.flatMap((q) => q.type === "hdate" ? [qh(q), "פרשת השבוע"] : [qh(q)])];
-  const data = [head, ...st.resRows.map((r, i) => [...(meta ? [i + 1] : []), ...(hasName ? [r.respondent_name || ""] : []), ...(meta ? [fmt(r.created_at)] : []),
+  // כשיש בשאלון תאריך פטירה: הטבלה ממוינת לפי החודשים העבריים (תשרי … אלול) ואז לפי היום, עם עמודת "חודש" בהתחלה
+  const hq = qs.find((q) => q.type === "hdate"), HDx = window.HebDate;
+  const hinfo = (r) => { const v = hq && r.answers[hq.id]; if (!v || !HDx) return null; const c = HDx.compute(v); return c && !c.err ? c : null; };
+  let rows = st.resRows.map((r, i) => ({ r, i, h: hinfo(r) }));
+  if (hq) rows.sort((a, b) => (a.h ? 0 : 1) - (b.h ? 0 : 1) || (a.h && b.h ? HDx.monthOrder(a.h.hm) - HDx.monthOrder(b.h.hm) || a.h.hd - b.h.hd : 0) || a.i - b.i);
+  const mCol = !!hq;
+  const head = [...(mCol ? ["חודש"] : []), ...(meta ? ["#"] : []), ...(hasName ? [def.nameLabel || "שם"] : []), ...(meta ? ["תאריך"] : []), ...qs.flatMap((q) => q.type === "hdate" ? [qh(q), "פרשת השבוע"] : [qh(q)])];
+  const data = [head, ...rows.map(({ r, i, h }) => [...(mCol ? [h ? h.month : ""] : []), ...(meta ? [i + 1] : []), ...(hasName ? [r.respondent_name || ""] : []), ...(meta ? [fmt(r.created_at)] : []),
     ...qs.flatMap((q) => { const v = r.answers[q.id]; return q.type === "hdate" ? [(v && v.heb) || "", (v && v.parasha) || ""] : [ansText(q, v)]; })])];
   const wb = XLSX.utils.book_new(); const ws = XLSX.utils.aoa_to_sheet(data);
-  ws["!cols"] = head.map((h, i) => ({ wch: meta && i < 3 ? 14 : Math.min(40, Math.max(14, String(h).length + 4)) })); ws["!views"] = [{ RTL: true }];
+  ws["!cols"] = head.map((h, i) => ({ wch: h === "חודש" ? 10 : meta && i < 4 ? 14 : Math.min(40, Math.max(14, String(h).length + 4)) })); ws["!views"] = [{ RTL: true }];
   wb.Workbook = { Views: [{ RTL: true }] };
   XLSX.utils.book_append_sheet(wb, ws, "תשובות");
   const sc = qs.filter((q) => q.type === "scale");
