@@ -1,6 +1,6 @@
 /* Service Worker – הטפסים שלי PWA (כולל עבודה בלי אינטרנט) */
 // הגרסה מתעדכנת אוטומטית (tools/sw-version.mjs) לפי תוכן כל הקבצים שנשמרים מראש
-const CACHE = "mmale-tfasim-3e566403a3";
+const CACHE = "mmale-tfasim-766497f0c9";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -62,6 +62,7 @@ const LIBS = [
   "./lib/591.supabase.js",
   "./lib/jszip.min.js",
   "./lib/xlsx.full.min.js",
+  "./lib/xlsx-style.min.js",
   "./lib/jspdf.umd.min.js",
   "./lib/pdf.min.js",
   "./lib/pdf.worker.min.js",

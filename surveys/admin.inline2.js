@@ -366,8 +366,16 @@ $("#xlsx").onclick = () => {
   const head = [...(mCol ? ["חודש"] : []), ...(meta ? ["#"] : []), ...(hasName ? [def.nameLabel || "שם"] : []), ...(meta ? ["תאריך"] : []), ...qs.flatMap((q) => q.type === "hdate" ? [qh(q), "פרשת השבוע"] : [qh(q)])];
   const data = [head, ...rows.map(({ r, i, h }) => [...(mCol ? [h ? h.month : ""] : []), ...(meta ? [i + 1] : []), ...(hasName ? [r.respondent_name || ""] : []), ...(meta ? [fmt(r.created_at)] : []),
     ...qs.flatMap((q) => { const v = r.answers[q.id]; return q.type === "hdate" ? [(v && v.heb) || "", (v && v.parasha) || ""] : [ansText(q, v)]; })])];
-  const wb = XLSX.utils.book_new(); const ws = XLSX.utils.aoa_to_sheet(data);
-  ws["!cols"] = head.map((h, i) => ({ wch: h === "חודש" ? 10 : meta && i < 4 ? 14 : Math.min(40, Math.max(14, String(h).length + 4)) })); ws["!views"] = [{ RTL: true }];
+  const wb = XLSX.utils.book_new();
+  // שורת כותרת עם שם השאלון מעל הטבלה
+  const ws = XLSX.utils.aoa_to_sheet([[s.title], [], ...data]);
+  const nC = head.length, nR = data.length + 2;
+  ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: nC - 1 } }];
+  ws["!cols"] = head.map((h, i) => {
+    const w = Math.max(String(h).length, ...data.slice(1).map((r) => String(r[i] == null ? "" : r[i]).length));
+    return { wch: Math.min(42, Math.max(h === "חודש" ? 9 : 12, w + 3)) }; });
+  ws["!rows"] = [{ hpt: 28 }, { hpt: 6 }, { hpt: 24 }];
+  styleSheet(ws, nR, nC, rows, mCol);
   wb.Workbook = { Views: [{ RTL: true }] };
   XLSX.utils.book_append_sheet(wb, ws, "תשובות");
   const sc = qs.filter((q) => q.type === "scale");
@@ -378,6 +386,31 @@ $("#xlsx").onclick = () => {
   }
   XLSX.writeFile(wb, (s.title.replace(/[\\/:*?"<>|]/g, "").slice(0, 60) || "שאלון") + " - תשובות.xlsx");
 };
+/* עיצוב הגיליון (xlsx-js-style): כותרת, שורת כותרות מודגשת עם רקע, וכשיש תאריך פטירה – כל חודש עברי בצבע משלו עם קו עבה בין החודשים */
+// תשרי, חשוון, כסלו, טבת, שבט, אדר, (אדר ב׳), ניסן, אייר, סיוון, תמוז, אב, אלול
+const MONTH_FILL = ["FDE7D3", "FCE4EC", "EDE7F6", "E3F2FD", "E0F2F1", "FFF8E1", "FFF8E1", "E8F5E9", "F3E5F5", "EFEBE9", "F9FBE7", "E8EAF6", "E0F7FA"];
+function styleSheet(ws, nR, nC, rows, mCol) {
+  const A = (r, c) => XLSX.utils.encode_cell({ r, c });
+  const thin = { style: "thin", color: { rgb: "B8C2D1" } }, thick = { style: "medium", color: { rgb: "334155" } };
+  const font = (o) => Object.assign({ name: "Arial", sz: 11, color: { rgb: "0F172A" } }, o);
+  const al = { horizontal: "right", vertical: "center", wrapText: true, readingOrder: 2 };
+  ws[A(0, 0)].s = { font: font({ sz: 15, bold: true, color: { rgb: "1E3A8A" } }), alignment: { horizontal: "center", vertical: "center", readingOrder: 2 } };
+  for (let c = 0; c < nC; c++) { const k = A(2, c); if (!ws[k]) ws[k] = { t: "s", v: "" };
+    ws[k].s = { font: font({ bold: true, color: { rgb: "FFFFFF" } }), fill: { patternType: "solid", fgColor: { rgb: "1E3A8A" } },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true, readingOrder: 2 }, border: { top: thick, bottom: thick, left: thin, right: thin } }; }
+  const H = window.HebDate;
+  rows.forEach((x, i) => {
+    const r = i + 3, mo = mCol && x.h && H ? Math.floor(H.monthOrder(x.h.hm)) : -1;
+    const nx = rows[i + 1], nmo = nx && mCol && nx.h && H ? Math.floor(H.monthOrder(nx.h.hm)) : -2;
+    const fill = mo >= 0 ? MONTH_FILL[mo % MONTH_FILL.length] : (i % 2 ? "F8FAFC" : "FFFFFF");
+    const last = mCol ? mo !== nmo : i === rows.length - 1;
+    for (let c = 0; c < nC; c++) { const k = A(r, c); if (!ws[k]) ws[k] = { t: "s", v: "" };
+      ws[k].s = { font: font(mCol && c === 0 ? { bold: true } : {}), fill: { patternType: "solid", fgColor: { rgb: fill } }, alignment: al,
+        border: { top: thin, left: thin, right: thin, bottom: last ? thick : thin } }; }
+  });
+  ws["!views"] = [{ RTL: true, state: "frozen", ySplit: 3 }];
+  ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 2, c: 0 }, e: { r: nR - 1, c: nC - 1 } }) };
+}
 $("#copyAll").onclick = async () => {
   const s = st.res, def = s.definition || {}, qs = R.allQuestions(def);
   let t = `${s.title}\n${st.resRows.length} תשובות\n\n`;
