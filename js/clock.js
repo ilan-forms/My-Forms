@@ -822,7 +822,7 @@ $("#ckPrevBox").addEventListener("toggle", renderPreview);
 const PLACES_FILE = () => P("clock/settings.json");
 let placesFor = null;   // לאיזה משתמש כבר נטענו ההגדרות
 function setPlaces(list){
-  WORKPLACES = list.filter(w => w && w.name).map((w,i) => ({ name: String(w.name).trim(), color: w.color || PALETTE[i % PALETTE.length] }));
+  WORKPLACES = list.filter(w => w && w.name).map((w,i) => ({ name: String(w.name).trim(), color: /^#[0-9a-f]{6}$/i.test(w.color||"") ? w.color : PALETTE[i % PALETTE.length] }));   // צבע מהענן/אחסון נכנס ל-style – רק hex תקין
   try{ localStorage.setItem("ck_wps", JSON.stringify(WORKPLACES)); }catch(_){}
 }
 async function pushPlaces(){

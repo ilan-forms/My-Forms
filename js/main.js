@@ -44,8 +44,8 @@ const S = { clock:[], excel:{}, rows:[], monthAuto:true, tpl:null };
 /* ---------- step 1: details & signature ---------- */
 $("#name").value = store.get("att_name")||"";
 $("#tz").value = store.get("att_tz")||"";
-$("#name").addEventListener("input",e=>store.set("att_name",e.target.value));
-$("#tz").addEventListener("input",e=>{ store.set("att_tz",e.target.value); renderDash(); });
+$("#name").addEventListener("input",e=>{ store.set("att_name",e.target.value); staleWork(); staleGefen(); });
+$("#tz").addEventListener("input",e=>{ store.set("att_tz",e.target.value); staleWork(); staleGefen(); renderDash(); });
 
 const pad=$("#sigPad"), pctx=pad.getContext("2d"); let drawing=false, inked=false;
 function sizePad(){ const r=pad.getBoundingClientRect(); if(!r.width) return; const dpr=window.devicePixelRatio||1;
@@ -75,8 +75,8 @@ function showSig(){
 }
 $("#sigSave").onclick=()=>{ if(!inked){ setStatus("#s1status","קודם חתום במשבצת.","err"); return; }
   const t=trimCanvas(pad); if(!t){ setStatus("#s1status","לא נמצאה חתימה.","err"); return; }
-  store.set("att_sig",t.toDataURL("image/png")); setStatus("#s1status","החתימה נשמרה.","ok"); showSig(); };
-$("#sigRedo").onclick=()=>{ store.set("att_sig",null); showSig(); setStatus("#s1status",""); };
+  store.set("att_sig",t.toDataURL("image/png")); setStatus("#s1status","החתימה נשמרה.","ok"); showSig(); staleAllSigned(); };
+$("#sigRedo").onclick=()=>{ store.set("att_sig",null); showSig(); staleAllSigned(); setStatus("#s1status",""); };
 $("#sigFile").onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
   const img=await loadImg(URL.createObjectURL(f)); const c=document.createElement("canvas");
   const sc=Math.min(1,600/img.width); c.width=Math.round(img.width*sc); c.height=Math.round(img.height*sc);
@@ -84,7 +84,7 @@ $("#sigFile").onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
   // make near-white transparent
   const id=cx.getImageData(0,0,c.width,c.height); for(let i=0;i<id.data.length;i+=4){ const v=(id.data[i]+id.data[i+1]+id.data[i+2])/3; if(v>215) id.data[i+3]=0; }
   cx.putImageData(id,0,0); const t=trimCanvas(c)||c;
-  store.set("att_sig",t.toDataURL("image/png")); showSig(); setStatus("#s1status","החתימה נשמרה מהתמונה.","ok"); e.target.value=""; };
+  store.set("att_sig",t.toDataURL("image/png")); showSig(); staleAllSigned(); setStatus("#s1status","החתימה נשמרה מהתמונה.","ok"); e.target.value=""; };
 window.addEventListener("resize",()=>{ if(pad.style.display!=="none") sizePad(); });
 
 function loadImg(src){ return new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=src; }); }
@@ -180,7 +180,7 @@ function offKind(iso){ const x=S.excel[iso]; if(!x||!x.zero) return null; const 
 const rowDone = r => isOff(r.miss) || (r.in && r.out);
 
 function loadHoursBytes(bytes){
-  S.excel=parseHours(bytes); if(window.CKW) CKW.excelLoaded();
+  staleWork(); S.excel=parseHours(bytes); if(window.CKW) CKW.excelLoaded();
   const n=Object.keys(S.excel).length;
   if(!n) setStatus("#s3status","לא נמצאו בקובץ עמודות תאריך, כניסה ויציאה.","err");
   else setStatus("#s3status",`נטענו ${n} ימי דיווח מהקובץ.`,"ok");
@@ -189,7 +189,7 @@ function loadHoursBytes(bytes){
   return Object.keys(S.excel);
 }
 function loadClockBytes(bytes){
-  const rows=parseClock(bytes);
+  staleWork(); const rows=parseClock(bytes);
   if(!rows.length){ setStatus("#clockStatus","לא מצאתי בקובץ עמודות תאריך, כניסה ויציאה.","err"); return []; }
   S.clock=rows; buildFromClock(); jumpToMonth(rows.map(r=>r.date));
   const n=S.rows.length;
@@ -252,7 +252,7 @@ function toggleDay(iso){
   if(i>=0) S.rows.splice(i,1);
   else { const c=S.clock.find(x=>x.date===iso)||null; const m=(c&&clockMissing(c))||(c&&c.in&&!c.out?"out":c&&c.out&&!c.in?"in":"in");
     S.rows.push(newRow(iso,m,c)); S.rows.sort((a,b)=>a.date.localeCompare(b.date)); }
-  autoMonth(); renderCal(); renderRows(); renderCheck();
+  staleWork(); autoMonth(); renderCal(); renderRows(); renderCheck();
 }
 function jumpToMonth(isos){ if(!isos.length) return;
   const counts={}; isos.forEach(k=>counts[k.slice(0,7)]=(counts[k.slice(0,7)]||0)+1);
@@ -274,13 +274,13 @@ function renderCheck(){
   if(!odd.length){ box.hidden=true; return; }
   box.hidden=false;
   box.innerHTML=`<b>שווה לבדוק:</b> ${window.CKW?CKW.srcText():"באקסל"} יש דיווח שעות בימים האלה, אבל בדוח השעון של העבודה אין להם שום החתמה. אם השעון לא קלט אותם, לחץ כדי להוסיף: `;
-  odd.forEach(d=>{ const b=document.createElement("button"); b.textContent=fmtDate(d).slice(0,5); b.onclick=()=>{ const r=newRow(d,"both",null); S.rows.push(r); S.rows.sort((a,b)=>a.date.localeCompare(b.date)); renderCal(); renderRows(); renderCheck(); }; box.appendChild(b); });
+  odd.forEach(d=>{ const b=document.createElement("button"); b.textContent=fmtDate(d).slice(0,5); b.onclick=()=>{ staleWork(); const r=newRow(d,"both",null); S.rows.push(r); S.rows.sort((a,b)=>a.date.localeCompare(b.date)); renderCal(); renderRows(); renderCheck(); }; box.appendChild(b); });
 }
 
 /* ---------- step 4: rows ---------- */
 function autoMonth(){ if(!S.monthAuto) return; const d=(S.rows[0]||{}).date||(calY+"-"+pad2(calM));
   const [y,m]=d.split("-"); $("#month").value=HEB_MONTHS[+m-1]+" "+y; }
-$("#month").addEventListener("input",()=>S.monthAuto=false);
+$("#month").addEventListener("input",()=>{ S.monthAuto=false; staleWork(); });
 function renderRows(){
   const tb=$("#rows"); tb.innerHTML="";
   $("#noRows").hidden=S.rows.length>0;
@@ -299,11 +299,11 @@ function renderRows(){
       <td><input type="text" class="note" data-k="note" value="${esc(r.note)}" aria-label="הערות">${chip}</td>
       <td><button class="x" aria-label="הסר יום">✕</button></td>`;
     const sel=tr.querySelector("select"); sel.value=r.miss;
-    sel.onchange=()=>{ const c=S.clock.find(x=>x.date===r.date)||null; const fresh=newRow(r.date,sel.value,c);
+    sel.onchange=()=>{ staleWork(); const c=S.clock.find(x=>x.date===r.date)||null; const fresh=newRow(r.date,sel.value,c);
       fresh.note=r.note; fresh.noteEdited=r.noteEdited; S.rows[i]=fresh; renderRows(); };
-    tr.querySelectorAll("input").forEach(inp=>inp.addEventListener("change",()=>{ const k=inp.dataset.k; r[k]=inp.value;
+    tr.querySelectorAll("input").forEach(inp=>inp.addEventListener("change",()=>{ staleWork(); const k=inp.dataset.k; r[k]=inp.value;
       if(k==="in"){ r.inX=false; r.cin=""; } if(k==="out"){ r.outX=false; r.cout=""; } if(k==="note") r.noteEdited=true; renderRows(); }));
-    tr.querySelector(".x").onclick=()=>{ S.rows.splice(i,1); renderRows(); renderCal(); renderCheck(); };
+    tr.querySelector(".x").onclick=()=>{ staleWork(); S.rows.splice(i,1); renderRows(); renderCal(); renderCheck(); };
     tb.appendChild(tr);
   });
   markDone();
@@ -546,16 +546,16 @@ function parseGefen(bytes){
   return out.sort((a,b)=>(a.date+a.in).localeCompare(b.date+b.in));
 }
 function gAutoMonth(){ if(!G.monthAuto||!G.rows.length) return; const ym=monthOf(G.rows.map(r=>r.date)); $("#gMonth").value=monthLabel(ym); }
-$("#gMonth").addEventListener("input",()=>G.monthAuto=false);
+$("#gMonth").addEventListener("input",()=>{ G.monthAuto=false; staleGefen(); });
 function renderG(){
   const tb=$("#gRows"); tb.innerHTML=""; $("#gNoRows").hidden=G.rows.length>0; let sum=0;
   G.rows.forEach((r,i)=>{ const m=gDur(r); sum+=m; const tr=document.createElement("tr");
     tr.innerHTML=`<td><input type="date" data-k="date" value="${r.date}" aria-label="תאריך"></td><td>${dayFull(r.date)}</td>
       <td><input type="time" data-k="in" value="${r.in}" aria-label="שעת התחלה"></td><td><input type="time" data-k="out" value="${r.out}" aria-label="שעת סיום"></td>
       <td><b>${fmtHM(m)}</b>${r.brk?`<span class="src">כולל הפסקה ${fmtHM(r.brk)}</span>`:""}</td><td><button class="x" aria-label="מחק שורה">✕</button></td>`;
-    tr.querySelectorAll("input").forEach(inp=>inp.addEventListener("change",()=>{ r[inp.dataset.k]=inp.value;
+    tr.querySelectorAll("input").forEach(inp=>inp.addEventListener("change",()=>{ staleGefen(); r[inp.dataset.k]=inp.value;
       if(inp.dataset.k==="date") G.rows.sort((a,b)=>(a.date+a.in).localeCompare(b.date+b.in)); gAutoMonth(); renderG(); }));
-    tr.querySelector(".x").onclick=()=>{ G.rows.splice(i,1); renderG(); };
+    tr.querySelector(".x").onclick=()=>{ staleGefen(); G.rows.splice(i,1); renderG(); };
     tb.appendChild(tr); });
   $("#gTotal").textContent=fmtHM(sum);
   $("#g2").classList.toggle("done",G.rows.length>0);
@@ -563,7 +563,7 @@ function renderG(){
   renderDash();
 }
 function loadGefenBytes(bytes){
-  G.rows=parseGefen(bytes);
+  staleGefen(); G.rows=parseGefen(bytes);
   if(!G.rows.length) setStatus("#gStatus","לא מצאתי בקובץ שורות עם תאריך, כניסה ויציאה.","err");
   else setStatus("#gStatus",`נטענו ${G.rows.length} שורות, סה"כ ${fmtHM(G.rows.reduce((a,r)=>a+gDur(r),0))} שעות.`,"ok");
   G.monthAuto=true; gAutoMonth(); renderG(); return G.rows.map(r=>r.date);
@@ -571,10 +571,10 @@ function loadGefenBytes(bytes){
 $("#gFile").onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
   try{ const bytes=new Uint8Array(await f.arrayBuffer()); const d=loadGefenBytes(bytes); }
   catch(err){ setStatus("#gStatus","לא הצלחתי לקרוא את הקובץ.","err"); } e.target.value=""; };
-$("#gAdd").onclick=()=>{ const d=$("#gAddDate").value; if(!d) return; G.rows.push({date:d,in:"",out:"",brk:0});
+$("#gAdd").onclick=()=>{ const d=$("#gAddDate").value; if(!d) return; staleGefen(); G.rows.push({date:d,in:"",out:"",brk:0});
   G.rows.sort((a,b)=>(a.date+a.in).localeCompare(b.date+b.in)); gAutoMonth(); renderG(); };
 $("#school").value=store.get("att_school")||"";
-$("#school").addEventListener("input",e=>{ store.set("att_school",e.target.value); renderG(); });
+$("#school").addEventListener("input",e=>{ store.set("att_school",e.target.value); staleGefen(); renderG(); });
 let gLast=null;
 $("#gMake").onclick=async()=>{
   const btn=$("#gMake"); btn.disabled=true; setStatus("#gMakeStatus","בונה את הקובץ…");
@@ -839,6 +839,20 @@ const PDF_UI={
   custom:{share:"#cuShare",dl:"#cuShareOpen",status:"#cuPdf"}
 };
 const pdfFiles={};
+/* פלט מיושן: עריכה אחרי הפקה מבטלת את הקובץ המוכן (שיתוף/הורדה/דרייב), כמו ב-docsign ובוועדה */
+const STALE_MSG="הטופס שונה אחרי ההפקה — הקובץ הקודם בוטל. יש להפיק שוב לפני שליחה.";
+const pdfGen={};
+function hidePdf(kind){ const ui=PDF_UI[kind]; const had=!!pdfFiles[kind]; pdfGen[kind]=(pdfGen[kind]||0)+1;
+  if(pdfFiles[kind]){ if(pdfFiles[kind].url) URL.revokeObjectURL(pdfFiles[kind].url); delete pdfFiles[kind]; }
+  if(ui){ $(ui.share).hidden=true; $(ui.dl).hidden=true; } return had; }
+function staleForm(k){ const F=FORMS[k]; const had=!!F.last||!!pdfFiles[k];
+  F.last=null; $(F.drive).hidden=true; hidePdf(k); if(had) setStatus(F.status,STALE_MSG,"err"); }
+function staleWork(){ const had=!!lastFile||!!pdfFiles.work;
+  lastFile=null; $("#driveBtn").hidden=true; hidePdf("work"); if(had){ setStatus("#s5status",STALE_MSG,"err"); renderDash(); } }
+function staleGefen(){ const had=!!gLast||!!pdfFiles.gefen;
+  gLast=null; $("#gDriveBtn").hidden=true; hidePdf("gefen"); if(had){ setStatus("#gMakeStatus",STALE_MSG,"err"); renderDash(); } }
+function staleAllSigned(){ staleWork(); staleGefen(); KINDS.forEach(staleForm); }   // חתימה/שם/ת.ז. משותפים
+window.staleOut={ form:staleForm, work:staleWork, gefen:staleGefen, hidePdf, msg:STALE_MSG };
 /* שיתוף קבצים שעובד גם בדפדפן של סמסונג:
    סמסונג דוחה שיתוף של קובץ ששמו בעברית – אז שם הקובץ בשיתוף הוא באנגלית (בכרום נשאר השם העברי).
    אם השיתוף עדיין נכשל – הקובץ נפתח בצופה של הדפדפן, ומשם אפשר לשתף. */
@@ -867,8 +881,10 @@ function openFileFallback(file,kind){
 }
 async function preparePdf(kind,data,docName,pre){
   const ui=PDF_UI[kind]; if(!ui) return; $(ui.share).hidden=true; $(ui.dl).hidden=true; setStatus(ui.status,"מכין PDF…");
+  const gen=(pdfGen[kind]=(pdfGen[kind]||0)+1);
   try{
     const blob=pre||await buildPdf(kind,data);
+    if(gen!==pdfGen[kind]) return;   // נערך בזמן ההכנה – לא מציגים פלט מיושן
     const name=docName.replace(/\.docx$/i,".pdf"); const file=new File([blob],name,{type:"application/pdf"});
     if(pdfFiles[kind]) URL.revokeObjectURL(pdfFiles[kind].url);
     const url=URL.createObjectURL(file); pdfFiles[kind]={file,url};
@@ -969,12 +985,12 @@ function saveDraft(k,opt){ const F=FORMS[k]; const s=readForm(k); F.volatile.for
 function formState(k){ const F=FORMS[k], d=loadDraft(k); if(!d) return "new";
   const started=F.core.some(id=>((d.v||{})[id]||"").trim());
   if(d.doneAt && d.doneAt>=d.at) return "done"; return started?"pending":"new"; }
-function clearAllDrafts(){ KINDS.forEach(k=>{ const F=FORMS[k]; try{ localStorage.removeItem(F.key); sessionStorage.removeItem(F.key); }catch(e){} resetForm(k); F.last=null; F.editing=null; }); syncFormUi(); }
+function clearAllDrafts(){ KINDS.forEach(k=>{ const F=FORMS[k]; try{ localStorage.removeItem(F.key); sessionStorage.removeItem(F.key); }catch(e){} resetForm(k); F.last=null; F.editing=null; $(F.drive).hidden=true; hidePdf(k); }); syncFormUi(); }
 let _draftT=null;
 document.addEventListener("input",e=>{ syncFormUi(); const k=KINDS.find(k=>FORMS[k].sections.some(sel=>e.target.closest&&e.target.closest(sel))); if(!k) return;
-  clearTimeout(_draftT); _draftT=setTimeout(()=>saveDraft(k),400); });
+  staleForm(k); clearTimeout(_draftT); _draftT=setTimeout(()=>saveDraft(k),400); });
 document.addEventListener("change",e=>{ const k=KINDS.find(k=>FORMS[k].sections.some(sel=>e.target.closest&&e.target.closest(sel))); if(!k) return; syncFormUi();
-  clearTimeout(_draftT); _draftT=setTimeout(()=>saveDraft(k),400); });
+  staleForm(k); clearTimeout(_draftT); _draftT=setTimeout(()=>saveDraft(k),400); });
 
 function syncFormUi(){}   // אין כרגע חלקי טופס מותנים
 /* defaults when a form is opened */
@@ -1431,7 +1447,7 @@ var ABATT = (function(){
   }
   async function pull(){
     if(!cu()) return;
-    try{ const r=await cloud.sb.storage.from(BUCKET).download(P(CPATH)); if(r.data){ const j=JSON.parse(await r.data.text()); if(!cur||(j.at||0)>(cur.at||0)){ cur=j; saveLocal(); draw(); } } }catch(e){}
+    try{ const r=await cloud.sb.storage.from(BUCKET).download(P(CPATH)); if(r.data){ const j=JSON.parse(await r.data.text()); if(!cur||(j.at||0)>(cur.at||0)){ cur=j; saveLocal(); draw(); staleForm("absence"); } } }catch(e){}
   }
   async function push(){
     if(!cu()) return false;
@@ -1447,14 +1463,14 @@ var ABATT = (function(){
   async function pick(file){
     setStatus("#abAttStatus","מכין את המסמך…");
     try{
-      const j=await toJpeg(file); cur={name:file.name, at:Date.now(), ...j}; saveLocal(); draw();
+      const j=await toJpeg(file); cur={name:file.name, at:Date.now(), ...j}; saveLocal(); draw(); staleForm("absence");
       const ok=await push();
       setStatus("#abAttStatus", cu()?(ok?"המסמך נשמר, גם בענן.":"המסמך נשמר במכשיר, אבל השמירה בענן נכשלה."):"המסמך נשמר במכשיר.", ok||!cu()?"ok":"err");
     }catch(e){ console.error(e); setStatus("#abAttStatus",e.message||"לא הצלחתי לקרוא את הקובץ.","err"); }
   }
   async function remove(){
     if(!await askConfirm("להסיר את המסמך המצורף? ההצהרות הבאות יהיו בלי עמוד שני.")) return;
-    cur=null; saveLocal(); draw(); try{ await push(); }catch(e){} setStatus("#abAttStatus","המסמך הוסר.","ok");
+    cur=null; saveLocal(); draw(); staleForm("absence"); try{ await push(); }catch(e){} setStatus("#abAttStatus","המסמך הוסר.","ok");
   }
   // עמוד שני בוורד: מעבר עמוד ותמונת המסמך בגודל העמוד
   async function addToDocx(blob){
@@ -2106,4 +2122,23 @@ $("#mfList").addEventListener("change",async()=>{
 
 loadTpl(); showSig(); renderCal(); renderRows(); renderG(); renderDash(); applyMyForms();
 cloudInit();
-if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
+/* באנר גרסה חדשה: כשה-SW החדש משתלט על דף פתוח, מציעים רענון – בלי לרענן לבד באמצע מילוי */
+function showUpdateBanner(){
+  if(document.getElementById("swUpdateBanner")) return;
+  const b=document.createElement("div"); b.id="swUpdateBanner"; b.setAttribute("role","status");
+  b.style.cssText="position:fixed;inset-inline:12px;bottom:12px;z-index:9999;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#1C2541;color:#fff;border-radius:14px;padding:12px 14px;font-size:15px;box-shadow:0 8px 30px rgba(0,0,0,.35)";
+  const t=document.createElement("span"); t.textContent="יש גרסה חדשה של האפליקציה.";
+  const go=document.createElement("button"); go.type="button"; go.textContent="רענן כשנוח";
+  go.style.cssText="font:inherit;font-weight:700;border:0;border-radius:10px;padding:8px 14px;background:#fff;color:#1C2541;cursor:pointer;min-height:40px";
+  go.onclick=()=>location.reload();
+  const x=document.createElement("button"); x.type="button"; x.textContent="✕"; x.setAttribute("aria-label","סגירה");
+  x.style.cssText="font:inherit;border:0;background:none;color:#fff;cursor:pointer;min-height:40px;min-width:40px";
+  x.onclick=()=>b.remove();
+  b.append(t,go,x); document.body.appendChild(b);
+}
+window.showUpdateBanner=showUpdateBanner;
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  let hadController=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(hadController) showUpdateBanner(); hadController=true; });
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}

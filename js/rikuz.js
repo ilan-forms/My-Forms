@@ -4,6 +4,10 @@ const RK_TPL = "UEsDBBQABgAIAAAAIQDfpNJsWgEAACAFAAATAAgCW0NvbnRlbnRfVHlwZXNdLnht
 const TOPICS = [["t1","פסיכו-דיאגנוסטיקה"],["t2","אבחון והתערבות במערכת"],["t3","טיפול"],["t4","אחר"]];
 const DURS = ["30 דק'","45 דק'","60 דק'","75 דק'","90 דק'"];
 const RK = { rows: [], files: [], last: null, lastPdf: null };
+function staleRk(){ const had = !!RK.last || !!RK.lastPdf; RK.last = null; RK.lastPdf = null;
+  if(window.pdfFiles) delete pdfFiles.rikuz;
+  $("#rkDrive").hidden = true; $("#rkPdf").hidden = true;
+  if(had) setStatus("#rkStatus", "הטופס שונה אחרי ההפקה — הקובץ הקודם בוטל. יש להפיק שוב לפני שליחה.", "err"); }
 const p2 = n => String(n).padStart(2,"0");
 const e = s => esc(s == null ? "" : s);
 const dmy = iso => { if(!iso) return ""; const [y,m,d] = iso.split("-"); return `${+d}/${+m}/${y.slice(2)}`; };   // קצר, כדי שייכנס בעמודה הצרה
@@ -163,7 +167,7 @@ $("#rkNew").addEventListener("click", async ev => {
     const n = getNew(); if(!n) return;
     if(!n.date) return setStatus("#rkRowsStatus", "חסר תאריך למפגש.", "err");
     if(!$("#rkName").value.trim()) return setStatus("#rkRowsStatus", "קודם כותבים את שם המודרך למעלה.", "err");
-    const { auto, ...row } = n; RK.rows.push(row); sortRows(); learnInst(row.inst);
+    staleRk(); const { auto, ...row } = n; RK.rows.push(row); sortRows(); learnInst(row.inst);
     putNew(null); saveDraft(); render();
     const i = RK.rows.indexOf(row);
     setStatus("#rkRowsStatus", `המפגש נשמר כפגישה ${i + 1} (${dmy(row.date)}).`, "ok"); focusRow(i);
@@ -202,7 +206,7 @@ function render(){
 const sortRows = () => RK.rows.sort((a,b) => (a.date||"9").localeCompare(b.date||"9"));
 function onEdit(ev){
   const el = ev.target.closest("[data-k]"), row = ev.target.closest(".rk-row"); if(!el || !row) return;
-  const r = RK.rows[+row.dataset.i]; r[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value; saveDraft();
+  staleRk(); const r = RK.rows[+row.dataset.i]; r[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value; saveDraft();
   if(ev.type === "change" && el.dataset.k === "inst") learnInst(el.value);
   if(ev.type === "change" && el.dataset.k === "date"){ sortRows(); saveDraft(); render(); focusRow(RK.rows.indexOf(r)); }   // תאריך שהשתנה – הפגישה עוברת למקומה
 }
@@ -211,7 +215,7 @@ $("#rkRows").addEventListener("input", onEdit);
 $("#rkRows").addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act]"), row = ev.target.closest(".rk-row"); if(!b || !row) return;
   const i = +row.dataset.i;
-  if(b.dataset.act === "del"){ if((RK.rows[i].content||"").trim() && !await askConfirm("למחוק את הפגישה? יש בה תוכן.")) return; RK.rows.splice(i,1); render(); saveDraft(); }
+  if(b.dataset.act === "del"){ if((RK.rows[i].content||"").trim() && !await askConfirm("למחוק את הפגישה? יש בה תוכן.")) return; staleRk(); RK.rows.splice(i,1); render(); saveDraft(); }
 });
 function focusRow(i, field){
   const el = document.querySelector(`.rk-row[data-i="${i}"]`); if(!el) return;
@@ -256,12 +260,12 @@ async function loadFromCloud(f){
   if(!data) return setStatus("#filesStatus", "הטעינה נכשלה.", "err");
   try{ const j = JSON.parse(await data.text()); RK.rows = j.rows || []; $("#rkYear").value = String(j.y || f.y); $("#rkName").value = j.name || f.name; }
   catch(_){ return setStatus("#filesStatus", "הקובץ השמור פגום.", "err"); }
-  seedInsts(); { const n = getNew(); if(n && n.auto && !(n.content||"").trim()) putNew(null); }
+  staleRk(); seedInsts(); { const n = getNew(); if(n && n.auto && !(n.content||"").trim()) putNew(null); }
   saveDraft(); setMode("rikuz"); render(); cloudNote(); setStatus("#filesStatus", "");
   setStatus("#rkRowsStatus", `נטען מהענן: ${f.name}, ${yLabel(f.y)} (גרסה ${stampTxt(f.stamp)}). אפשר להוסיף פגישות ולהפיק מחדש.`, "ok");
 }
-$("#rkName").addEventListener("input", fillInsts);
-["#rkYear","#rkName"].forEach(s => $(s).addEventListener("change", () => { saveDraft(); cloudNote(); fillInsts(); const n = getNew(); if(n && n.auto && !(n.content||"").trim()) putNew(null); renderNew(); }));
+$("#rkName").addEventListener("input", () => { staleRk(); fillInsts(); });
+["#rkYear","#rkName"].forEach(s => $(s).addEventListener("change", () => { staleRk(); saveDraft(); cloudNote(); fillInsts(); const n = getNew(); if(n && n.auto && !(n.content||"").trim()) putNew(null); renderNew(); }));
 
 /* ---------- מילוי התבנית ---------- */
 function b64bytes(b){ const s = atob(b), u = new Uint8Array(s.length); for(let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
@@ -347,8 +351,10 @@ $("#rkMake").onclick = async () => {
     const pend = getNew(); if(pend && (pend.content||"").trim()) msg += " שים לב: המפגש החדש שבראש הדף עוד לא נשמר ולא נכלל בקובץ.";
     setStatus("#rkStatus", msg, "ok");
     RK.lastPdf = null; $("#rkPdf").hidden = true;
-    try{ const pdf = await CK.htmlPdf(pdfHtml(data)); RK.lastPdf = new File([pdf], fname.replace(/\.docx$/, ".pdf"), { type: "application/pdf" });
-      pdfFiles.rikuz = { file: RK.lastPdf, url: "" }; $("#rkPdf").hidden = false; }catch(_){}
+    const madeFile = RK.last;
+    try{ const pdf = await CK.htmlPdf(pdfHtml(data)); if(RK.last === madeFile){   // אם נערך בזמן הכנת ה-PDF – לא מציגים פלט מיושן
+      RK.lastPdf = new File([pdf], fname.replace(/\.docx$/, ".pdf"), { type: "application/pdf" });
+      pdfFiles.rikuz = { file: RK.lastPdf, url: "" }; $("#rkPdf").hidden = false; } }catch(_){}
   }catch(err){ setStatus("#rkStatus", err.message || "יצירת הקובץ נכשלה.", "err"); }
   btn.disabled = false;
 };

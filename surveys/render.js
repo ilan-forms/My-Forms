@@ -2,6 +2,7 @@
 (function (root) {
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const nl = (s) => esc(s).replace(/\n/g, "<br>");
+  const selEsc = (s) => (window.CSS && CSS.escape) ? CSS.escape(String(s)) : String(s).replace(/["\\]/g, "\\$&");   // q.id מהגדרת שאלון מהענן – לא שובר selector
 
   function allQuestions(def) { return (def.sections || []).flatMap((s) => s.questions || []); }
 
@@ -10,25 +11,25 @@
     let body = "";
     if (q.type === "scale") {
       const min = +q.min || 1, max = +q.max || 5; let b = "";
-      for (let v = min; v <= max; v++) b += `<label class="sc"><input type="radio" name="${q.id}" value="${v}"><span>${v}</span></label>`;
+      for (let v = min; v <= max; v++) b += `<label class="sc"><input type="radio" name="${esc(q.id)}" value="${v}"><span>${v}</span></label>`;
       body = `<div class="scale" role="radiogroup">${b}</div>` +
         (q.minLabel || q.maxLabel ? `<div class="scale-lbl"><span>${esc(q.minLabel || "")}</span><span>${esc(q.maxLabel || "")}</span></div>` : "");
     } else if (q.type === "choice" || q.type === "multi") {
       const t = q.type === "choice" ? "radio" : "checkbox";
-      body = `<div class="opts">${(q.options || []).map((o) => `<label class="opt"><input type="${t}" name="${q.id}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join("")}</div>`;
+      body = `<div class="opts">${(q.options || []).map((o) => `<label class="opt"><input type="${t}" name="${esc(q.id)}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join("")}</div>`;
     } else if (q.type === "list") {
       const n = Math.max(1, Math.min(10, +q.count || 3)); let b = "";
       const ph = Array.isArray(q.placeholders) ? q.placeholders : [];
-      for (let i = 1; i <= n; i++) b += `<div class="li"><span class="li-n">${i}</span><textarea rows="1" data-q="${q.id}" data-i="${i - 1}" placeholder="${esc(ph[i - 1] || "")}"></textarea></div>`;
+      for (let i = 1; i <= n; i++) b += `<div class="li"><span class="li-n">${i}</span><textarea rows="1" data-q="${esc(q.id)}" data-i="${i - 1}" placeholder="${esc(ph[i - 1] || "")}"></textarea></div>`;
       body = `<div class="list">${b}</div>`;
     } else if (q.type === "hdate") {
       body = hdateHtml(q);
     } else if (q.type === "short") {
-      body = `<input type="text" class="short" data-q="${q.id}" placeholder="${esc(q.placeholder ?? "התשובה שלך")}">`;
+      body = `<input type="text" class="short" data-q="${esc(q.id)}" placeholder="${esc(q.placeholder ?? "התשובה שלך")}">`;
     } else {
-      body = `<textarea rows="4" data-q="${q.id}" placeholder="${esc(q.placeholder ?? "התשובה שלך")}"></textarea>`;
+      body = `<textarea rows="4" data-q="${esc(q.id)}" placeholder="${esc(q.placeholder ?? "התשובה שלך")}"></textarea>`;
     }
-    return `<div class="q${q.sub ? " sub" : ""}" data-qid="${q.id}" data-type="${q.type}">
+    return `<div class="q${q.sub ? " sub" : ""}" data-qid="${esc(q.id)}" data-type="${esc(q.type)}">
       <div class="q-t">${q.num && !q.sub ? `<span class="q-n">${esc(q.num)}</span>` : ""}<span>${esc(q.text)}${req}</span></div>
       ${q.hint ? `<div class="q-h">${nl(q.hint)}</div>` : ""}
       ${body}
@@ -42,7 +43,7 @@
   function monthOpts(y, sel) { return '<option value="">חודש</option>' + (HD() ? HD().months(+y || 0) : []).map(([n, t]) => `<option value="${n}"${+sel === n ? " selected" : ""}>${t}</option>`).join(""); }
   function yearOpts(sel) { if (!HD()) return ""; const cur = HD().thisYear(); let o = '<option value="">שנה</option>'; for (let y = cur; y >= cur - 120; y--) o += `<option value="${y}"${+sel === y ? " selected" : ""}>${HD().yearLabel(y)}</option>`; return o; }
   function hdateHtml(q) {
-    const n = q.id;
+    const n = esc(q.id);
     return `<div class="hd" data-par="${q.parasha === false ? 0 : 1}">
       <div class="hd-mode" role="radiogroup"><label><input type="radio" name="${n}__m" value="heb" checked><span>תאריך עברי</span></label><label><input type="radio" name="${n}__m" value="greg"><span>תאריך לועזי</span></label></div>
       <div class="hd-heb"><select data-hd="d" aria-label="יום">${dayOpts()}</select><select data-hd="m" aria-label="חודש">${monthOpts(0)}</select><select data-hd="y" aria-label="שנה">${yearOpts()}</select></div>
@@ -90,7 +91,7 @@
   function collect(el, def) {
     const out = {};
     allQuestions(def).forEach((q) => {
-      const box = el.querySelector(`.q[data-qid="${q.id}"]`); if (!box) return;
+      const box = el.querySelector(`.q[data-qid="${selEsc(q.id)}"]`); if (!box) return;
       if (q.type === "scale" || q.type === "choice") { const c = box.querySelector("input:checked"); out[q.id] = c ? (q.type === "scale" ? +c.value : c.value) : null; }
       else if (q.type === "multi") out[q.id] = [...box.querySelectorAll("input:checked")].map((c) => c.value);
       else if (q.type === "list") out[q.id] = [...box.querySelectorAll("textarea")].map((t) => t.value.trim());
@@ -103,7 +104,7 @@
   function fill(el, def, ans) {
     if (!ans) return;
     allQuestions(def).forEach((q) => {
-      const box = el.querySelector(`.q[data-qid="${q.id}"]`); const v = ans[q.id]; if (!box || v == null) return;
+      const box = el.querySelector(`.q[data-qid="${selEsc(q.id)}"]`); const v = ans[q.id]; if (!box || v == null) return;
       if (q.type === "scale" || q.type === "choice" || q.type === "multi") { const arr = Array.isArray(v) ? v.map(String) : [String(v)]; box.querySelectorAll("input").forEach((c) => { c.checked = arr.includes(c.value); }); }
       else if (q.type === "list") box.querySelectorAll("textarea").forEach((t, i) => { t.value = (v || [])[i] || ""; });
       else if (q.type === "hdate") { const hb = box.querySelector(".hd"), g = (k) => hb.querySelector(`[data-hd="${k}"]`);
@@ -119,7 +120,7 @@
   function validate(el, def, ans) {
     let first = null;
     allQuestions(def).forEach((q) => {
-      const box = el.querySelector(`.q[data-qid="${q.id}"]`); if (!box) return;
+      const box = el.querySelector(`.q[data-qid="${selEsc(q.id)}"]`); if (!box) return;
       const v = ans[q.id], inv = !!(v && typeof v === "object" && v.err);
       const bad = inv || (q.required && isEmpty(v)); box.classList.toggle("bad", bad); const qe = box.querySelector(".q-err"); qe.hidden = !bad; qe.textContent = inv ? v.err : "זו שאלת חובה"; if (bad && !first) first = box;
     });

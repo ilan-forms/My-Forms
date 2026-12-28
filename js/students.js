@@ -27,7 +27,9 @@ var STU=(function(){
     FX.forEach(id=>{ const el=$s("#"+id); if(el && !el.value) el.value=f[id]||""; }); }
   function saveFixed(){ const f={}; FX.forEach(id=>f[id]=$s("#"+id).value.trim()); try{ localStorage.setItem("stu_fixed",JSON.stringify(f)); }catch(_){} }
   FX.forEach(id=>$s("#"+id).addEventListener("input",()=>{ saveFixed(); outReset(); }));
-  function showSig(){ const s=store.get("att_sig"); $s("#stSig").innerHTML=s?`<span class="hint" style="margin:0">החתימה שלך:</span><img src="${s}" alt="">`:'<span class="hint" style="margin:0;color:var(--err)">אין חתימה שמורה. אפשר להוסיף אותה ב"הפרטים שלי" בלוח הבקרה.</span>'; }
+  function showSig(){ const s=store.get("att_sig"); const box=$s("#stSig");
+    if(s && /^data:image\/[a-z+.-]+;base64,[a-z0-9+/=]+$/i.test(s)){ box.innerHTML='<span class="hint" style="margin:0">החתימה שלך:</span>'; const img=document.createElement("img"); img.alt=""; img.src=s; box.appendChild(img); }
+    else box.innerHTML='<span class="hint" style="margin:0;color:var(--err)">אין חתימה שמורה. אפשר להוסיף אותה ב"הפרטים שלי" בלוח הבקרה.</span>'; }
 
   /* ---------- קריאת הערכים (רק מהמסך) ---------- */
   const val=id=>($s("#"+id).value||"").trim();

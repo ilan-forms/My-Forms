@@ -1,6 +1,6 @@
 /* Service Worker – הטפסים שלי PWA (כולל עבודה בלי אינטרנט) */
 // הגרסה מתעדכנת אוטומטית (tools/sw-version.mjs) לפי תוכן כל הקבצים שנשמרים מראש
-const CACHE = "mmale-tfasim-b6fe0b269d";
+const CACHE = "mmale-tfasim-0b06a60358";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -87,12 +87,13 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("mmale-tfasim-") && k !== CACHE).map((k) => caches.delete(k))))   // רק מטמוני האפליקציה הזו – לא של אפליקציות שכנות באותו origin
       .then(() => self.clients.claim())
   );
 });
 
-const put = (req, res) => { if (res && (res.ok || res.type === "opaque")) { const c = res.clone(); caches.open(CACHE).then((x) => x.put(req, c)); } return res; };
+const isTestFile = (url) => /test/i.test(url.pathname);   // קבצי גרסת בדיקה לא נשמרים במטמון
+const put = (req, res) => { if (res && (res.ok || res.type === "opaque") && !isTestFile(new URL(req.url))) { const c = res.clone(); caches.open(CACHE).then((x) => x.put(req, c)); } return res; };
 // מפתח שמירה לדף: רק שורש האפליקציה נשמר כ-index.html הראשי; תיקיות אחרות (consent/) נשמרות בנפרד
 const ROOT = new URL("./", self.location).pathname;
 const pageKey = (url) => url.pathname === ROOT ? "./index.html" : url.origin + url.pathname + (/\/$/.test(url.pathname) ? "index.html" : "");
@@ -109,7 +110,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith((async () => {
       try {
         const res = await Promise.race([fetch(req, { cache: "no-cache" }), timeout(4000)]);
-        if (res && res.ok) {   // נשמר לפי שם הדף, בלי הפרמטרים (?ck=in)
+        if (res && res.ok && !isTestFile(url)) {   // נשמר לפי שם הדף, בלי הפרמטרים (?ck=in); דף בדיקה לא נשמר
           const c = res.clone();
           caches.open(CACHE).then((x) => x.put(pageKey(url), c));
         }
@@ -123,7 +124,7 @@ self.addEventListener("fetch", (e) => {
 
   // קבצים של האתר עצמו (אייקונים, לוגו): מהעותק השמור, ומתעדכנים ברקע.
   if (url.origin === self.location.origin) {
-    e.respondWith(caches.match(req).then((cached) => {
+    e.respondWith(caches.match(req, { ignoreSearch: true }).then((cached) => {   // ignoreSearch: render.js?v=4 נמצא במטמון גם בלי query
       const net = fetch(req).then((res) => put(req, res)).catch(() => cached);
       return cached || net;
     }));

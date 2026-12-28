@@ -11,8 +11,8 @@
    ולא טוקן ההתחברות של Supabase (שמשותף לאפליקציות האחרות). */
 var SECV = (window.SECV && window.SECV.active) ? window.SECV : (function(){   // אחרי פתיחה – הקובץ נטען שוב בדף החדש; משאירים את הכספת הפתוחה
   "use strict";
-  var SENS = /^(att_name|att_tz|att_sig|att_school|maanak_form2|hofesh_form|absence_form|outside_form|custom_form|hd_draft|hd_mentees|hd_sched|rk_draft|rk_insts|ab_attach|stu_fixed|ck_entries|ck_outbox|ck_today|ck_wps|ck_wp|ck_open)$/;
-  var DRAFT = /^(maanak_form2|hofesh_form|absence_form|outside_form|custom_form|hd_draft|rk_draft)$/;
+  var SENS = /^(att_name|att_tz|att_sig|att_school|maanak_form2|hofesh_form|absence_form|outside_form|custom_form|hd_draft|hd_mentees|hd_sched|rk_draft|rk_new|rk_insts|ab_attach|stu_fixed|ck_entries|ck_outbox|ck_today|ck_wps|ck_wp|ck_open)$/;
+  var DRAFT = /^(maanak_form2|hofesh_form|absence_form|outside_form|custom_form|hd_draft|rk_draft|rk_new)$/;
   var EXPIRE_DAYS = 60;                       // טיוטה שלא נגעו בה 60 יום נמחקת
   var VKEY = "sec_vault", TKEY = "sec_draft_times", HKEY = "sv_h";
   var LS = window.localStorage, SS = window.sessionStorage, SP = Storage.prototype;
@@ -76,7 +76,7 @@ var SECV = (window.SECV && window.SECV.active) ? window.SECV : (function(){   //
   };
 
   /* ---------- מצב רגיל (בלי נעילה): רק תפוגת טיוטות ---------- */
-  if(mode === "plain"){ var ch = false; Object.keys(times).forEach(function(k){ if(expired(k)){ raw.rem(k); delete times[k]; ch = true; } }); if(ch) try{ raw.set(TKEY, JSON.stringify(times)); }catch(_){} }
+  if(mode === "plain"){ if(raw.get("rk_new") && !times.rk_new){ times.rk_new = Date.now(); try{ raw.set(TKEY, JSON.stringify(times)); }catch(_){} } var ch = false; Object.keys(times).forEach(function(k){ if(expired(k)){ raw.rem(k); delete times[k]; ch = true; } }); if(ch) try{ raw.set(TKEY, JSON.stringify(times)); }catch(_){} }
 
   /* ---------- אחרי פתיחה: הנתונים עוברים מהדף הקודם בזיכרון, ונמחקים מיד מ-sessionStorage ---------- */
   try{ oRem.call(SS, HKEY); }catch(_){}   // שארית מגרסה קודמת, אם יש
@@ -95,6 +95,7 @@ var SECV = (window.SECV && window.SECV.active) ? window.SECV : (function(){   //
     if(!res) throw new Error("LOAD");
     var html = await res.text();
     var m = got.m;
+    if(m.rk_new && !times.rk_new){ times.rk_new = Date.now(); try{ raw.set(TKEY, JSON.stringify(times)); }catch(_){} }
     Object.keys(m).forEach(function(x){ if(expired(x)) delete m[x]; });
     /* מיגרציה: מפתח רגיש שעדיין שמור גלוי (מגרסה קודמת, או שנוסף לרשימה) – נספג לכספת והעותק הגלוי נמחק */
     var stray = [];
@@ -171,7 +172,7 @@ var SECV = (window.SECV && window.SECV.active) ? window.SECV : (function(){   //
   }
 
   /* ---------- מחיקת הנתונים של האפליקציה הזו בלבד (בלי לגעת באפליקציות האחרות באותו דומיין) ---------- */
-  var OWN = /^(att_|ck_|hd_|rk_|ds_|sec_|stu_|fav_|my_forms$|ui_prefs$|dash_open$|maanak_|hofesh_|absence_|outside_|custom_|ab_attach$|drv_|ckFmt$)/;
+  var OWN = /^(att_|ck_|hd_|rk_|ds_|sec_|stu_|fav_|sg_|survey_|shpach_|my_forms$|ui_prefs$|dash_open$|maanak_|hofesh_|absence_|outside_|custom_|ab_attach$|drv_|ckFmt$)/;
   async function wipeLocal(){
     var ks = []; for(var i = 0; i < LS.length; i++){ var k = LS.key(i); if(k && OWN.test(k)) ks.push(k); }
     ks.forEach(function(k){ raw.rem(k); });
