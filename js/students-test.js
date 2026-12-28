@@ -5036,7 +5036,7 @@ var STU=(function(){
   }
 
   /* ---------- ציור הערכים על הטופס (נקודות PDF, ראשית בפינה השמאלית העליונה) ---------- */
-  const INK="#0a1a5c";
+  const INK="#000";
   /* איסוף בעיות התאמה בזמן הציור: שדות שנחתכים ושדות שייכתבו בכתב קטן מ־8pt */
   let ISS=null;
   function issue(kind,label){ if(ISS&&label&&!ISS[kind].includes(label)) ISS[kind].push(label); }
@@ -5069,7 +5069,7 @@ var STU=(function(){
     }
     const C=[519.3,540.7,562.2]; d.n8.forEach((on,i)=>{ if(on) check(x,524.4,C[i],10); });
     fitLine(x,d.psy,474,597,98,{label:"שם הפסיכולוג/ית"}); fitLine(x,d.status,508,624,95,{label:"סטטוס"}); fitLine(x,d.sup,264,597,100,{label:"שם המדריך/ה"});
-    sigAt(x,sig,463,668,86,32);   // ממורכזת לגובה המילה "חתימה"
+    sigAt(x,sig,463,672,68,20);   // ממורכזת לגובה המילה "חתימה"
   }
   /* מיקומים מכוילים מול נספח 6.12 החדש בעמוד אחד (Word, כל ההערות באותו עמוד):
      תוויות לפי pdftotext -bbox, תיבת הנימוקים x 89.8–504.5, y 486.2–529, ריבועי סימון x≈483.9. */
@@ -5082,7 +5082,7 @@ var STU=(function(){
     const C=[391.9,406.9,422,437]; d.src.forEach((on,i)=>{ if(on) check(x,483.9,C[i],8.5); });
     const fit=lines(x,d.reasons,95,499,489,526,11,"הנימוקים להחלטה");
     fitLine(x,d.psy,390,548.9,90,{label:"שם פסיכולוג בית הספר"}); fitLine(x,d.status,210,548.9,115,{label:"סטטוס הפסיכולוג"});
-    sigAt(x,sig,419,572,92,30);
+    sigAt(x,sig,419,576,70,19);
     fitLine(x,d.sup,380,591.7,78,{label:"שם המדריך/מנהל השפ\"ח"});
     return fit;
   }
