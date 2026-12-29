@@ -558,9 +558,10 @@ function parseGefen(bytes){
   }
   return out.sort((a,b)=>(a.date+a.in).localeCompare(b.date+b.in));
 }
-function gAutoMonth(){ if(!G.monthAuto||!G.rows.length) return; const ym=monthOf(G.rows.map(r=>r.date)); $("#gMonth").value=monthLabel(ym); }
+function gAutoMonth(){ if(!G.monthAuto) return; const ym=G.rows.length?monthOf(G.rows.map(r=>r.date)):todayISO().slice(0,7); $("#gMonth").value=monthLabel(ym); }
 $("#gMonth").addEventListener("input",()=>{ G.monthAuto=false; staleGefen(); });
 function renderG(){
+  if(!G.rows.length) gAutoMonth();
   const tb=$("#gRows"); tb.innerHTML=""; $("#gNoRows").hidden=G.rows.length>0; let sum=0;
   G.rows.forEach((r,i)=>{ const m=gDur(r); sum+=m; const tr=document.createElement("tr");
     tr.innerHTML=`<td><input type="date" data-k="date" value="${r.date}" aria-label="תאריך"></td><td>${dayFull(r.date)}</td>
@@ -977,7 +978,7 @@ async function wgStartNew(kind){
   _wgSuppress=true;
   try{ localStorage.removeItem(WG_KEY[kind]); }catch(e){}
   if(kind==="work"){ S.clock=[]; S.excel={}; S.rows=[]; S.monthAuto=true; autoMonth(); renderCal(); renderRows(); renderCheck(); markDone(); staleWork(); setStatus("#s3status","הטיוטה נמחקה. אפשר להתחיל כרטיס חדש.","ok"); }
-  else { G.rows=[]; G.monthAuto=true; $("#gMonth").value=""; renderG(); staleGefen(); setStatus("#gStatus","הטיוטה נמחקה. אפשר להתחיל דוח חדש.","ok"); }
+  else { G.rows=[]; G.monthAuto=true; gAutoMonth(); renderG(); staleGefen(); setStatus("#gStatus","הטיוטה נמחקה. אפשר להתחיל דוח חדש.","ok"); }
   _wgSuppress=false; wgBar(kind,0); renderDash();
 }
 function wgRestore(){
