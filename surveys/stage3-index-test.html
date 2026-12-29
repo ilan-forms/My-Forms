@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://pznpibrlcbjpcoxagxns.supabase.co; connect-src 'self' https://pznpibrlcbjpcoxagxns.supabase.co wss://pznpibrlcbjpcoxagxns.supabase.co; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script src="../js/dialogs.js" defer></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>שאלון</title>
+<meta name="theme-color" content="#1C2541">
+<link rel="icon" href="../icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="survey.css?v=4">
+<script src="../lib/supabase.min.js"></script>
+<script src="config.js?v=1"></script>
+<script src="../lib/hebcal.min.js"></script>
+<script src="hebdate.js?v=1"></script>
+<script src="render.js?v=4"></script>
+</head>
+<body>
+<div class="bar" id="bar" hidden><div class="bar-in"><div class="prog"><i id="progFill"></i></div><div class="fs" aria-label="גודל הכתב"><button type="button" id="fsDown" aria-label="הקטנת הכתב">א−</button><button type="button" id="fsUp" aria-label="הגדלת הכתב">א+</button></div></div></div>
+<main>
+  <div id="loading" class="card center muted">טוען את השאלון…</div>
+  <div id="err" class="card center" hidden></div>
+  <form id="survey" novalidate hidden></form>
+  <section id="done" class="card center" hidden>
+    <div class="done-ico">✓</div>
+    <h1>תודה רבה!</h1>
+    <p class="muted">התשובות שלך נשלחו ונשמרו.</p>
+    <button type="button" class="btn ghost sm" id="again">מילוי נוסף</button>
+  </section>
+</main>
+<div class="foot" id="foot" hidden>
+  <button type="button" class="btn" id="send">שליחת השאלון</button>
+</div>
+<script src="index-stage3-test.js?v=1"></script>
+</body>
+</html>
