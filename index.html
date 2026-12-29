@@ -722,21 +722,21 @@
   </div>
   <div class="row2">
     <div><label class="f" for="mTz">מספר תעודת זהות</label><input type="text" id="mTz" inputmode="numeric" autocomplete="off"></div>
-    <div><label class="f" for="mBirth">שנת לידה</label><input type="text" id="mBirth" inputmode="numeric" placeholder="למשל 1979"></div>
+    <div><label class="f" for="mBirth">שנת לידה</label><input type="text" id="mBirth" data-optional inputmode="numeric" placeholder="למשל 1979"></div>
   </div>
   <div class="row2">
     <div><label class="f" for="mUnit">יחידה</label><input type="text" id="mUnit"></div>
     <div><label class="f" for="mRole">תפקיד</label><input type="text" id="mRole"></div>
   </div>
   <div class="row2">
-    <div><label class="f" for="mStart">תאריך תחילת העבודה</label><input type="date" id="mStart"></div>
-    <div><label class="f" for="mPercent">שיעור משרה</label><input type="text" id="mPercent" placeholder="למשל 100%"></div>
+    <div><label class="f" for="mStart">תאריך תחילת העבודה</label><input type="date" id="mStart" data-optional></div>
+    <div><label class="f" for="mPercent">שיעור משרה</label><input type="text" id="mPercent" data-optional placeholder="למשל 100%"></div>
   </div>
   <div class="row2">
-    <div><label class="f" for="mRank">דירוג</label><input type="text" id="mRank"></div>
-    <div><label class="f" for="mMobile">נייד</label><input type="text" id="mMobile" inputmode="tel" dir="ltr" autocomplete="tel"></div>
+    <div><label class="f" for="mRank">דירוג</label><input type="text" id="mRank" data-optional></div>
+    <div><label class="f" for="mMobile">נייד</label><input type="text" id="mMobile" data-optional inputmode="tel" dir="ltr" autocomplete="tel"></div>
   </div>
-  <label class="f" for="mEmail">דוא"ל</label><input type="email" id="mEmail" dir="ltr" autocomplete="email">
+  <label class="f" for="mEmail">דוא"ל</label><input type="email" id="mEmail" data-optional dir="ltr" autocomplete="email">
   <fieldset class="grp"><legend>סוג העסקה (מעמד)</legend><div class="opts">
     <label><input type="radio" name="mEmp" value="קבוע/ה"> קבוע/ה</label>
     <label><input type="radio" name="mEmp" value="זמני/ת"> זמני/ת</label>
@@ -753,7 +753,7 @@
 
 <section class="step tab m-maanak" id="ma2"><span class="punch">2</span>
   <h2>פרטי ההשתלמות והמענק</h2>
-  <fieldset class="grp" style="margin-top:4px"><legend>מיקום ההשתלמות</legend><div class="opts">
+  <fieldset class="grp" data-optional style="margin-top:4px"><legend>מיקום ההשתלמות</legend><div class="opts">
     <label><input type="radio" name="mLoc" value="בארץ" checked> בארץ</label>
     <label><input type="radio" name="mLoc" value="בחו״ל"> בחו״ל</label>
   </div></fieldset>
@@ -770,26 +770,26 @@
     <div><label class="f" for="mTo">עד תאריך</label><input type="date" id="mTo"></div>
   </div>
   <div class="row2">
-    <div><label class="f" for="mDay">היום בשבוע</label><input type="text" id="mDay" placeholder="למשל ג׳"></div>
-    <div><label class="f" for="mTotalDays">סה"כ ימי לימוד</label><input type="text" id="mTotalDays" inputmode="numeric"></div>
+    <div><label class="f" for="mDay">היום בשבוע</label><input type="text" id="mDay" data-optional placeholder="למשל ג׳"></div>
+    <div><label class="f" for="mTotalDays">סה"כ ימי לימוד</label><input type="text" id="mTotalDays" data-optional inputmode="numeric"></div>
   </div>
   <div class="row2">
-    <div><label class="f" for="mFromHour">משעה</label><input type="time" id="mFromHour"></div>
-    <div><label class="f" for="mToHour">עד שעה</label><input type="time" id="mToHour"></div>
+    <div><label class="f" for="mFromHour">משעה</label><input type="time" id="mFromHour" data-optional></div>
+    <div><label class="f" for="mToHour">עד שעה</label><input type="time" id="mToHour" data-optional></div>
   </div>
   <div class="row2">
     <div><label class="f" for="mStudyYear">תקופת לימודים – שנה</label>
-      <select id="mStudyYear"><option value="">—</option><option>א</option><option>ב</option><option>ג</option></select></div>
+      <select id="mStudyYear" data-optional><option value="">—</option><option>א</option><option>ב</option><option>ג</option></select></div>
     <div><label class="f" for="mSemester">סמסטר</label>
-      <select id="mSemester"><option value="">—</option><option value="1">1</option><option value="2">2</option><option value="קיץ">קיץ</option></select></div>
+      <select id="mSemester" data-optional><option value="">—</option><option value="1">1</option><option value="2">2</option><option value="קיץ">קיץ</option></select></div>
   </div>
 
   <h3 class="fsub">ג. המענק המבוקש</h3>
   <fieldset class="grp"><legend>הוצאות כספיות</legend>
-    <div class="amt"><label for="mGrantFullAmt"><input type="radio" name="mGrant" value="מלאה"> השתתפות מלאה בסך</label><input type="text" id="mGrantFullAmt" inputmode="decimal" placeholder="סכום" aria-label="סכום השתתפות מלאה"></div>
-    <div class="amt"><label for="mGrantPartAmt"><input type="radio" name="mGrant" value="חלקית"> השתתפות חלקית בסך</label><input type="text" id="mGrantPartAmt" inputmode="decimal" placeholder="סכום" aria-label="סכום השתתפות חלקית"></div>
+    <div class="amt"><label for="mGrantFullAmt"><input type="radio" name="mGrant" value="מלאה"> השתתפות מלאה בסך</label><input type="text" id="mGrantFullAmt" data-optional inputmode="decimal" placeholder="סכום" aria-label="סכום השתתפות מלאה"></div>
+    <div class="amt"><label for="mGrantPartAmt"><input type="radio" name="mGrant" value="חלקית"> השתתפות חלקית בסך</label><input type="text" id="mGrantPartAmt" data-optional inputmode="decimal" placeholder="סכום" aria-label="סכום השתתפות חלקית"></div>
   </fieldset>
-  <fieldset class="grp"><legend>היעדרות מהעבודה על חשבון העירייה</legend>
+  <fieldset class="grp" data-optional><legend>היעדרות מהעבודה על חשבון העירייה</legend>
     <div class="amt"><label for="mAbsWeek">ימים/שעות בשבוע</label><input type="text" id="mAbsWeek"></div>
     <div class="amt"><label for="mAbsDays">ימי היעדרות</label><input type="text" id="mAbsDays"></div>
     <div class="amt"><label for="mAbsExam">ימי היעדרות לבחינות</label><input type="text" id="mAbsExam"></div>
@@ -798,13 +798,13 @@
   <h3 class="fsub">ו. סוג הפעילות וחשיבותה לתפקיד</h3>
   <label class="f" for="mAct">סוג הפעילות</label>
   <select id="mAct"><option value="">—</option><option value="a1">הכשרה מקצועית לתפקיד – הקניית ידע, כלים ומיומנויות</option><option value="a2">הכשרה מקצועית לתפקיד – שימור ושיפור ידע, כלים ומיומנויות</option><option value="a3">הכשרה מקצועית לתפקיד – פעולות הדרכה בנושאים מחייבים</option><option value="a4">הכשרות ניהוליות – מיומנויות ניהול ומתן כלים ניהוליים</option><option value="a5">קידום יעדי הרשות – הכשרות בנושאים חוצי רשות</option><option value="a6">קידום יעדי הרשות – נושאים ייעודיים ליחידה או גוף אורגני</option><option value="a7">השכלה אקדמית – לימודים גבוהים ואקדמיזציה</option><option value="a8">השכלה אקדמית – פעולות העשרה</option><option value="a9">השכלה אקדמית – הכשרות והדרכות לגמול מיוחד</option></select>
-  <fieldset class="grp"><legend>דירוג חשיבות הפעילות לתפקיד (1 נמוכה – 5 גבוהה)</legend><div class="opts">
+  <fieldset class="grp" data-optional><legend>דירוג חשיבות הפעילות לתפקיד (1 נמוכה – 5 גבוהה)</legend><div class="opts">
     <label><input type="radio" name="mRate" value="1"> 1</label><label><input type="radio" name="mRate" value="2"> 2</label><label><input type="radio" name="mRate" value="3"> 3</label>
     <label><input type="radio" name="mRate" value="4"> 4</label><label><input type="radio" name="mRate" value="5"> 5</label>
   </div></fieldset>
 
   <label class="f" for="mNotes">ד. נימוקי העובד/ת</label>
-  <textarea id="mNotes" rows="3"></textarea>
+  <textarea id="mNotes" data-optional rows="3"></textarea>
   <p class="hint" style="margin-top:10px">חוות דעת הממונים (סעיף ז׳) והחתימות שלהם נשארות ריקות בקובץ, לחתימה ידנית.</p>
   <div class="bar" style="margin-top:14px">
     <button class="primary" id="mMake" type="button">הפק קובץ וורד</button>
@@ -825,7 +825,7 @@
   <input type="text" id="abName" autocomplete="name">
   <label class="f" for="abTz">מס' זהות</label>
   <input type="text" id="abTz" inputmode="numeric" autocomplete="off">
-  <fieldset class="grp"><legend>אני</legend><div class="opts">
+  <fieldset class="grp" data-optional><legend>אני</legend><div class="opts">
     <label><input type="radio" name="abRel" value="הורה" checked> הורה</label>
     <label><input type="radio" name="abRel" value="אפוטרופוס"> אפוטרופוס</label>
     <label><input type="radio" name="abRel" value="הורה במשפחת אומנה"> הורה במשפחת אומנה</label>
@@ -845,7 +845,7 @@
     <div><label class="f" for="abCBirth">תאריך לידה</label><input type="date" id="abCBirth"></div>
   </div>
   <label class="f" for="abSigDate">תאריך החתימה</label>
-  <input type="date" id="abSigDate">
+  <input type="date" id="abSigDate" data-optional>
   <fieldset class="grp" style="margin-top:14px"><legend>עמוד שני: אישור על מוגבלות</legend>
     <p class="hint" style="margin:0 0 8px">מסמך שמצרפים פעם אחת, והוא נכנס כעמוד שני לכל הצהרה. נשמר רק אצלך (במכשיר ובענן שלך). כשמקבלים אישור חדש – מחליפים.</p>
     <div class="status" role="status" aria-live="polite" id="abAttInfo" style="display:block"></div>
@@ -885,15 +885,15 @@
   </div>
   <div class="row2">
     <div><label class="f" for="owTz">מס' זהות</label><input type="text" id="owTz" inputmode="numeric" autocomplete="off"></div>
-    <div><label class="f" for="owStart">תחילת עבודה בעירייה</label><input type="date" id="owStart"></div>
+    <div><label class="f" for="owStart">תחילת עבודה בעירייה</label><input type="date" id="owStart" data-optional></div>
   </div>
   <div class="row2">
     <div><label class="f" for="owUnit">היחידה</label><input type="text" id="owUnit"></div>
     <div><label class="f" for="owRole">תפקיד</label><input type="text" id="owRole"></div>
   </div>
   <div class="row2">
-    <div><label class="f" for="owRank">דרוג</label><input type="text" id="owRank"></div>
-    <div><label class="f" for="owGrade">דרגה</label><input type="text" id="owGrade"></div>
+    <div><label class="f" for="owRank">דרוג</label><input type="text" id="owRank" data-optional></div>
+    <div><label class="f" for="owGrade">דרגה</label><input type="text" id="owGrade" data-optional></div>
   </div>
   <fieldset class="grp"><legend>מעמד</legend><div class="opts">
     <label><input type="radio" name="owStatus" value="קבוע"> קבוע</label>
@@ -902,12 +902,12 @@
     <label><input type="radio" name="owStatus" value="חוזה"> חוזה</label>
   </div></fieldset>
   <div class="row2">
-    <div><label class="f" for="owDays">ימי עבודה קבועים</label><input type="text" id="owDays" placeholder="למשל א'–ה'"></div>
-    <div><label class="f" for="owHours">שעות עבודה קבועות</label><input type="text" id="owHours" placeholder="למשל 08:00–15:00"></div>
+    <div><label class="f" for="owDays">ימי עבודה קבועים</label><input type="text" id="owDays" data-optional placeholder="למשל א'–ה'"></div>
+    <div><label class="f" for="owHours">שעות עבודה קבועות</label><input type="text" id="owHours" data-optional placeholder="למשל 08:00–15:00"></div>
   </div>
   <div class="row2">
-    <div><label class="f" for="owScope">משרה מלאה/חלקית</label><input type="text" id="owScope" list="owScopeList"><datalist id="owScopeList"><option value="משרה מלאה"><option value="משרה חלקית"></datalist></div>
-    <div><label class="f" for="owPhone">טלפון משרד/נייד</label><input type="tel" id="owPhone" autocomplete="tel"></div>
+    <div><label class="f" for="owScope">משרה מלאה/חלקית</label><input type="text" id="owScope" data-optional list="owScopeList"><datalist id="owScopeList"><option value="משרה מלאה"><option value="משרה חלקית"></datalist></div>
+    <div><label class="f" for="owPhone">טלפון משרד/נייד</label><input type="tel" id="owPhone" data-optional autocomplete="tel"></div>
   </div>
 
   <h3 class="fsub">2. פרטים על עבודת החוץ</h3>
@@ -932,8 +932,8 @@
     <label><input type="radio" name="owPayType" value="אחר"> חישוב אחר</label>
   </div>
   <div class="row2" style="margin-top:8px">
-    <div><label class="f" for="owPay">סכום לחודש (₪)</label><input type="text" id="owPay" inputmode="decimal"></div>
-    <div><label class="f" for="owPayOther">חישוב אחר – פירוט</label><input type="text" id="owPayOther"></div>
+    <div><label class="f" for="owPay">סכום לחודש (₪)</label><input type="text" id="owPay" data-optional inputmode="decimal"></div>
+    <div><label class="f" for="owPayOther">חישוב אחר – פירוט</label><input type="text" id="owPayOther" data-optional></div>
   </div></fieldset>
   <p class="hint">לפי הטופס יש לצרף אישור של המעסיק בעבודת החוץ על ימי העבודה ושעות העבודה.</p>
 
@@ -944,7 +944,7 @@
   <h3 class="fsub">4. הצהרת העובד</h3>
   <p class="hint">ההצהרה (סעיפים א'–ח') מודפסת בטופס כפי שהיא. בחתימה אתה מצהיר עליה.</p>
   <label class="f" for="owSigDate">תאריך</label>
-  <input type="date" id="owSigDate">
+  <input type="date" id="owSigDate" data-optional>
   <div class="bar" style="margin-top:14px">
     <button class="primary" id="owMake" type="button">הפק PDF</button>
     <button id="owShare" type="button" hidden>שתף PDF</button>
@@ -961,7 +961,7 @@
   <h2>טופס בכתיבה עצמית</h2>
   <p class="hint">כותבים או מדביקים את הטקסט של הטופס, ובוחרים אילו שדות להוסיף: תאריך, שם, ת.ז. וחתימה – בסוף הטופס, או בכל מקום בתוך הטקסט.</p>
   <label class="f" for="cuTitle">כותרת (לא חובה)</label>
-  <input type="text" id="cuTitle" autocomplete="off">
+  <input type="text" id="cuTitle" data-optional autocomplete="off">
   <label class="f" for="cuBody">תוכן הטופס</label>
   <textarea id="cuBody" rows="12" placeholder="כתוב כאן את הטקסט, או הדבק טקסט מוכן."></textarea>
   <div class="bar cu-ins" style="margin-top:8px">
@@ -988,10 +988,10 @@
   </div></fieldset>
   <h3 class="fsub">מה ייכנס בשדות</h3>
   <label class="f" for="cuDate">תאריך</label>
-  <input type="date" id="cuDate">
+  <input type="date" id="cuDate" data-optional>
   <div class="row2">
-    <div><label class="f" for="cuName">שם</label><input type="text" id="cuName" autocomplete="name"></div>
-    <div><label class="f" for="cuTz">ת.ז.</label><input type="text" id="cuTz" inputmode="numeric" autocomplete="off"></div>
+    <div><label class="f" for="cuName">שם</label><input type="text" id="cuName" data-optional autocomplete="name"></div>
+    <div><label class="f" for="cuTz">ת.ז.</label><input type="text" id="cuTz" data-optional inputmode="numeric" autocomplete="off"></div>
   </div>
   <div class="bar" style="margin-top:14px">
     <button class="primary" id="cuMake" type="button">הפק קובץ וורד</button>
@@ -1034,14 +1034,14 @@
   <input type="text" id="hDays" inputmode="numeric">
   <p class="hint" id="hDaysHint" style="margin-top:6px">מחושב לפי ימי עבודה א׳–ה׳ בלי חגים. אפשר לתקן ידנית.</p>
   <h3 class="fsub">כתובת ליצירת קשר בזמן החופשה</h3>
-  <label class="f" for="hSettlement">הישוב</label><input type="text" id="hSettlement">
+  <label class="f" for="hSettlement">הישוב</label><input type="text" id="hSettlement" data-optional>
   <div class="row2">
-    <div><label class="f" for="hStreet">רחוב</label><input type="text" id="hStreet"></div>
-    <div><label class="f" for="hHouse">מס' הבית</label><input type="text" id="hHouse"></div>
+    <div><label class="f" for="hStreet">רחוב</label><input type="text" id="hStreet" data-optional></div>
+    <div><label class="f" for="hHouse">מס' הבית</label><input type="text" id="hHouse" data-optional></div>
   </div>
   <div class="row2">
-    <div><label class="f" for="hPhone">טלפון</label><input type="text" id="hPhone" inputmode="tel" dir="ltr"></div>
-    <div><label class="f" for="hSigDate">תאריך החתימה</label><input type="date" id="hSigDate"></div>
+    <div><label class="f" for="hPhone">טלפון</label><input type="text" id="hPhone" data-optional inputmode="tel" dir="ltr"></div>
+    <div><label class="f" for="hSigDate">תאריך החתימה</label><input type="date" id="hSigDate" data-optional></div>
   </div>
   <div class="bar" style="margin-top:14px">
     <button class="primary" id="hMake" type="button">הפק קובץ וורד</button>

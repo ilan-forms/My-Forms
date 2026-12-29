@@ -324,12 +324,30 @@ function collect(){
   return { y, yearLabel: yLabel(y), name, rows };
 }
 
+/* ---------- בדיקה לפני הפקה: מפגש שלא נשמר, שורות חלקיות וריקות ---------- */
+async function preCheckRk(){
+  if(!(window.PRE && typeof PRE.checkGeneric === "function")) return true;
+  const warn = [], nRows = n => n === 1 ? "שורה אחת" : `${n} שורות`;
+  const pend = getNew();
+  if(pend && ((pend.content || "").trim() || TOPICS.some(([k]) => pend[k])))
+    warn.push({ msg: "המפגש החדש שבראש הדף עוד לא נשמר – הוא לא ייכלל בקובץ. אפשר לחזור, לשמור אותו, ולהפיק שוב" });
+  const hasC = r => !!(r.content || "").trim();
+  const dateOnly = RK.rows.filter(r => r.date && !hasC(r)), contentOnly = RK.rows.filter(r => !r.date && hasC(r));
+  const blank = RK.rows.filter(r => !r.date && !hasC(r));
+  if(dateOnly.length) warn.push({ msg: `${nRows(dateOnly.length)} עם תאריך אבל בלי תוכן פגישה – ${dateOnly.length === 1 ? "תופיע" : "יופיעו"} בטופס בלי תוכן` });
+  if(contentOnly.length) warn.push({ msg: `${nRows(contentOnly.length)} עם תוכן אבל בלי תאריך – ${contentOnly.length === 1 ? "תופיע" : "יופיעו"} בטופס בלי תאריך` });
+  if(blank.length) warn.push({ msg: `${nRows(blank.length)} בלי תאריך ובלי תוכן – לא ${blank.length === 1 ? "תיכלל" : "ייכללו"} בטופס` });
+  return PRE.checkGeneric({ title: "לפני הפקת דף הריכוז", hard: [], warn, empty: [] });
+}
+
 /* ---------- הפקה ---------- */
 $("#rkMake").onclick = async () => {
   const btn = $("#rkMake"); btn.disabled = true; setStatus("#rkStatus", "בונה את הקובץ…");
   try{
     if(!window.JSZip) throw new Error("ספריית הוורד לא נטענה. בדוק את החיבור לאינטרנט ונסה שוב.");
-    const data = collect(), blob = await buildDocx(data), n = new Date();
+    const data = collect();
+    if(!(await preCheckRk())){ setStatus("#rkStatus", "ההפקה בוטלה. אפשר לתקן את השורות ולהפיק שוב.", "err"); btn.disabled = false; return; }
+    const blob = await buildDocx(data), n = new Date();
     const fname = `ריכוז_הדרכות_${data.name.replace(/[\\/:*?"<>|]/g,"").replace(/\s+/g,"_")}_${data.yearLabel.replace('"',"״")}_${n.getDate()}.${n.getMonth()+1}.${String(n.getFullYear()).slice(2)}.docx`;
     RK.last = new File([blob], fname, { type: blob.type });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; document.body.appendChild(a); a.click(); a.remove();
@@ -354,7 +372,10 @@ $("#rkMake").onclick = async () => {
     const madeFile = RK.last;
     try{ const pdf = await CK.htmlPdf(pdfHtml(data)); if(RK.last === madeFile){   // אם נערך בזמן הכנת ה-PDF – לא מציגים פלט מיושן
       RK.lastPdf = new File([pdf], fname.replace(/\.docx$/, ".pdf"), { type: "application/pdf" });
-      pdfFiles.rikuz = { file: RK.lastPdf, url: "" }; $("#rkPdf").hidden = false; } }catch(_){}
+      pdfFiles.rikuz = { file: RK.lastPdf, url: "" }; $("#rkPdf").hidden = false; } }
+    catch(_){ if(RK.last === madeFile){   // כשל PDF לא שקט: הוורד תקין, אבל אין כפתור PDF על קובץ ישן
+      RK.lastPdf = null; $("#rkPdf").hidden = true; if(window.pdfFiles) delete pdfFiles.rikuz;
+      setStatus("#rkStatus", msg + " אבל יצירת ה-PDF נכשלה – קובץ הוורד תקין וירד, וכפתור ה-PDF לא יוצג. אפשר להפיק שוב כדי לנסות שוב את ה-PDF.", "err"); } }
   }catch(err){ setStatus("#rkStatus", err.message || "יצירת הקובץ נכשלה.", "err"); }
   btn.disabled = false;
 };

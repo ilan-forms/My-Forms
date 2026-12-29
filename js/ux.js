@@ -295,11 +295,15 @@ var PRE = (function(){
     const empty = [];
     (F.sections || []).forEach(sel => { const sec = $s(sel); if(!sec) return;
       sec.querySelectorAll("input,select,textarea").forEach(el => {
-        if(["checkbox", "radio", "hidden", "file", "button", "submit"].includes(el.type) || el.disabled || el.readOnly || !vis(el) || el.dataset.optional != null) return;
+        // שדה רשות: data-optional על השדה עצמו או על ה-fieldset שמכיל אותו
+        if(["checkbox", "radio", "hidden", "file", "button", "submit"].includes(el.type) || el.disabled || el.readOnly || !vis(el)
+          || el.dataset.optional != null || el.closest("fieldset[data-optional]")) return;
         if(!String(el.value || "").trim()) empty.push({ msg: labelOf(el), el });
       });
       sec.querySelectorAll("fieldset").forEach(fs => {   // קבוצת בחירה בלי שום סימון
+        if(fs.dataset.optional != null) return;
         const r = fs.querySelectorAll('input[type="radio"]'); if(!r.length || !vis(fs)) return;
+        if([...r].some(x => x.dataset.optional != null)) return;
         if(![...r].some(x => x.checked)) empty.push({ msg: labelOf(r[0]) + " – לא נבחרה אפשרות", el: r[0] });
       });
     });
@@ -316,40 +320,71 @@ var PRE = (function(){
     <div class="bar"><button value="ok" class="primary" id="preOk">הפקת הקובץ</button><button value="fix">חזרה לטופס</button></div></form>`;
   document.body.appendChild(dlg);
   let current = null;
+  async function loadPdfJs(){
+    if(!window.pdfjsLib) await new Promise((r, j) => { const sc = document.createElement("script"); sc.src = "lib/pdf.min.js"; sc.onload = r; sc.onerror = j; document.head.appendChild(sc); });
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "lib/pdf.worker.min.js";
+  }
   dlg.querySelector("#prePrevBox").addEventListener("toggle", async e => {
-    if(!e.target.open || !current || current.done) return; current.done = true;
+    if(!e.target.open || !current || current.done || !current.previewBlob) return; current.done = true;
     const box = $s("#prePrev");
     try{
-      const blob = await buildPdf(current.k, current.d.pdf);
-      await (window.pdfjsLib ? Promise.resolve() : new Promise((r, j) => { const s = document.createElement("script"); s.src = "lib/pdf.min.js"; s.onload = r; s.onerror = j; document.head.appendChild(s); }));
-      pdfjsLib.GlobalWorkerOptions.workerSrc = "lib/pdf.worker.min.js";
+      const blob = typeof current.previewBlob === "function" ? await current.previewBlob() : current.previewBlob;
+      await loadPdfJs();
       const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise; box.innerHTML = "";
-      for(let n = 1; n <= Math.min(pdf.numPages, 3); n++){
+      for(let n = 1; n <= pdf.numPages; n++){   // כל העמודים, עם כיתוב לכל עמוד
         const pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 1.4 }), c = document.createElement("canvas");
-        c.width = vp.width; c.height = vp.height; await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; box.appendChild(c);
+        c.width = vp.width; c.height = vp.height; await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+        const wrap = document.createElement("div"); wrap.className = "pre-page"; wrap.appendChild(c);
+        const cap = document.createElement("div"); cap.className = "pre-cap"; cap.textContent = `עמוד ${n} מתוך ${pdf.numPages}`;
+        wrap.appendChild(cap); box.appendChild(wrap);
       }
-      if(pdf.numPages > 3) box.insertAdjacentHTML("beforeend", `<div class="hint">ועוד ${pdf.numPages - 3} עמודים…</div>`);
     }catch(err){ box.innerHTML = '<div class="hint">אין תצוגה מקדימה לטופס הזה.</div>'; }
   });
   dlg.querySelector("#preBody").addEventListener("click", e => {
     const b = e.target.closest("[data-i]"); if(!b) return; e.preventDefault();
-    const it = current.all[+b.dataset.i]; if(it.el) jump(it.el); else if(it.go){ dlg.close("fix"); setMode("dash"); setTimeout(() => { if(window.DASHC) DASHC.open(it.go.slice(1)); const t = $s(it.go); if(t) t.scrollIntoView({ behavior: "smooth" }); }, 80); }
+    const it = current.all[+b.dataset.i]; if(!it) return;
+    const el = typeof it.el === "string" ? $s(it.el) : it.el;
+    if(el) jump(el);
+    else if(typeof it.go === "function"){ dlg.close("fix"); setTimeout(it.go, 60); }
+    else if(it.go){ dlg.close("fix"); setMode("dash"); setTimeout(() => { if(window.DASHC) DASHC.open(it.go.slice(1)); const t = $s(it.go); if(t) t.scrollIntoView({ behavior: "smooth" }); }, 80); }
   });
-  function check(k){
+  const norm = a => (a || []).map(x => typeof x === "string" ? { msg: x } : x);
+  /* דיאלוג משותף: hard חוסם את כפתור ההפקה, warn/empty רק מזהירים.
+     previewBlob: Blob, או פונקציה (אפשר async) שמחזירה Blob, או null בלי תצוגה. */
+  function show(o){
+    const hard = norm(o.hard).map(x => ({ ...x, hard: true })), warn = norm(o.warn), empty = norm(o.empty);
+    const all = [...hard, ...warn, ...empty];
+    if(!all.length && !o.alwaysShow) return Promise.resolve(true);
     return new Promise(res => {
-      const r = issues(k), all = [...r.list, ...r.empty]; current = { k, d: r.d, all, done: false };
-      const hard = r.list.some(x => x.hard);
+      current = { all, previewBlob: o.previewBlob || null, done: false };
+      $s("#preTitle").textContent = o.title || "בדיקה לפני הפקה";
       const li = (x, i) => `<li><button type="button" class="pre-it ${x.hard ? "hard" : ""}" data-i="${i}">${String(x.msg).replace(/[<>&]/g, "")}${x.el || x.go ? ' <span aria-hidden="true">‹</span>' : ""}</button></li>`;
       let h = "";
       if(!all.length) h = '<p class="pre-ok">✓ כל השדות מלאים. אפשר להפיק.</p>';
-      if(r.list.length) h += `<p class="pre-h">${hard ? "צריך לתקן לפני ההפקה:" : "שים לב:"}</p><ul class="pre-list">${r.list.map((x, i) => li(x, i)).join("")}</ul>`;
-      if(r.empty.length) h += `<p class="pre-h">שדות ריקים (${r.empty.length}) – לחיצה קופצת לשדה. ייתכן שחלקם לא חובה:</p><ul class="pre-list">${r.empty.map((x, i) => li(x, r.list.length + i)).join("")}</ul>`;
+      if(hard.length) h += `<p class="pre-h">צריך לתקן לפני ההפקה:</p><ul class="pre-list">${hard.map((x, i) => li(x, i)).join("")}</ul>`;
+      if(warn.length) h += `<p class="pre-h">שים לב:</p><ul class="pre-list">${warn.map((x, i) => li(x, hard.length + i)).join("")}</ul>`;
+      if(empty.length) h += `<p class="pre-h">שדות ריקים (${empty.length}) – לחיצה קופצת לשדה. ייתכן שחלקם לא חובה:</p><ul class="pre-list">${empty.map((x, i) => li(x, hard.length + warn.length + i)).join("")}</ul>`;
       $s("#preBody").innerHTML = h;
-      const ok = $s("#preOk"); ok.disabled = hard || !r.d; ok.textContent = all.length && !hard ? "הפקה בכל זאת" : "הפקת הקובץ";
-      dlg.querySelector("#prePrevBox").open = false; $s("#prePrev").innerHTML = '<div class="hint">טוען…</div>';
+      const ok = $s("#preOk"); ok.disabled = !!hard.length; ok.textContent = all.length && !hard.length ? "הפקה בכל זאת" : "הפקת הקובץ";
+      const prevBox = dlg.querySelector("#prePrevBox");
+      prevBox.hidden = !o.previewBlob; prevBox.open = false; $s("#prePrev").innerHTML = '<div class="hint">טוען…</div>';
       dlg.addEventListener("close", () => res(dlg.returnValue === "ok"), { once: true });
       dlg.showModal();
     });
   }
-  return { check };
+  async function check(k){
+    const r = issues(k);
+    const hard = r.list.filter(x => x.hard), warn = r.list.filter(x => !x.hard);
+    if(r.d && r.d.pdf && window.measureDrawIssues){   // חיתוך / גלישה / כתב קטן ב-PDF
+      try{ (await measureDrawIssues(k, r.d.pdf)).forEach(m => warn.push({ msg: m })); }catch(e){ console.error(e); }
+    }
+    return show({ title: "בדיקה לפני הפקה", hard, warn, empty: r.empty, alwaysShow: true,
+      previewBlob: r.d ? () => buildPdf(k, r.d.pdf) : null });
+  }
+  /* בדיקה גנרית לטפסים אחרים (כרטיס, גפ"ן, הדרכה, ריכוז…):
+     checkGeneric({title, hard, warn, empty, previewBlob}) – hard/warn/empty הם מערכי
+     {msg, el?, go?} או מחרוזות. בלי שום בעיה מחזיר true בלי דיאלוג; אחרת דיאלוג
+     עם "חזרה לטופס" / "הפקה בכל זאת", ו-hard חוסם את כפתור ההפקה. */
+  function checkGeneric(o){ return show(o || {}); }
+  return { check, checkGeneric };
 })();

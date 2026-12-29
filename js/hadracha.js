@@ -238,12 +238,28 @@ function collect(){
   return { ym, name, monthName: HEB_MONTHS[+ym.slice(5,7)-1], year: ym.slice(0,4), rows };
 }
 
+/* ---------- בדיקה לפני הפקה: שורות שנושרות מהטופס ---------- */
+async function preCheckHd(data){
+  if(!(window.PRE && typeof PRE.checkGeneric === "function")) return true;
+  const ym = data.ym, warn = [], empty = [], nRows = n => n === 1 ? "שורה אחת" : `${n} שורות`;
+  const noName = HD.rows.filter(r => !(r.name || "").trim() && (!r.date || r.date.startsWith(ym)));
+  if(noName.length) warn.push({ msg: `${nRows(noName.length)} בחודש שנבחר בלי שם מודרך – לא ${noName.length === 1 ? "תיכלל" : "ייכללו"} בטופס` });
+  const named = HD.rows.filter(r => (r.name || "").trim());
+  const noDate = named.filter(r => !r.date), outside = named.filter(r => r.date && !r.date.startsWith(ym));
+  if(noDate.length) warn.push({ msg: `${nRows(noDate.length)} עם שם מודרך אבל בלי תאריך – לא ${noDate.length === 1 ? "תיכלל" : "ייכללו"} בטופס` });
+  if(outside.length) warn.push({ msg: `${nRows(outside.length)} עם שם מודרך מתאריך מחוץ לחודש שנבחר – לא ${outside.length === 1 ? "תיכלל" : "ייכללו"} בטופס הזה (אם הן שייכות לחודש אחר, זה תקין)` });
+  if(!data.name) empty.push({ msg: "שם המדריך ריק – יופיע ריק בטופס", el: $("#hdName") });
+  return PRE.checkGeneric({ title: "לפני הפקת תיעוד ההדרכה", hard: [], warn, empty });
+}
+
 /* ---------- הפקה ---------- */
 $("#hdMake").onclick = async () => {
   const btn = $("#hdMake"); btn.disabled = true; setStatus("#hdStatus", "בונה את הקובץ…");
   try{
     if(!window.JSZip) throw new Error("ספריית הוורד לא נטענה. בדוק את החיבור לאינטרנט ונסה שוב.");
-    const data = collect(), blob = await buildDocx(data);
+    const data = collect();
+    if(!(await preCheckHd(data))){ setStatus("#hdStatus", "ההפקה בוטלה. אפשר לתקן את השורות ולהפיק שוב.", "err"); btn.disabled = false; return; }
+    const blob = await buildDocx(data);
     const fname = `תיעוד_הדרכה_${data.monthName}_${data.year}.docx`;
     HD.last = new File([blob], fname, { type: blob.type });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; document.body.appendChild(a); a.click(); a.remove();
@@ -263,7 +279,10 @@ $("#hdMake").onclick = async () => {
     const madeFile = HD.last;
     try{ const pdf = await CK.htmlPdf(pdfHtml(data)); if(HD.last === madeFile){   // אם נערך בזמן הכנת ה-PDF – לא מציגים פלט מיושן
       HD.lastPdf = new File([pdf], fname.replace(/\.docx$/, ".pdf"), { type: "application/pdf" });
-      pdfFiles.hadracha = { file: HD.lastPdf, url: "" }; $("#hdPdf").hidden = false; } }catch(_){}
+      pdfFiles.hadracha = { file: HD.lastPdf, url: "" }; $("#hdPdf").hidden = false; } }
+    catch(_){ if(HD.last === madeFile){   // כשל PDF לא שקט: הוורד תקין, אבל אין כפתור PDF על קובץ ישן
+      HD.lastPdf = null; $("#hdPdf").hidden = true; if(window.pdfFiles) delete pdfFiles.hadracha;
+      setStatus("#hdStatus", msg + " אבל יצירת ה-PDF נכשלה – קובץ הוורד תקין וירד, וכפתור ה-PDF לא יוצג. אפשר להפיק שוב כדי לנסות שוב את ה-PDF.", "err"); } }
   }catch(err){ setStatus("#hdStatus", err.message || "יצירת הקובץ נכשלה.", "err"); }
   btn.disabled = false;
 };

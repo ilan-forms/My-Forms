@@ -629,7 +629,17 @@ async function putIndex(list){ return cloud.sb.storage.from(BUCKET).upload(P(`${
 $("#dsMake").onclick = async () => {
   if(!DS.pages.length) return setStatus("#dsStatus", "קודם בוחרים מסמך.", "err");
   const name = $("#dsName").value.trim(); if(!name) return setStatus("#dsStatus", "יש לתת שם למסמך.", "err");
-  if(!DS.items.length && !DS.fields.some(f => f.kind === "sig" && f.value) && !await askConfirm("לא הוספת חתימה. לשמור בכל זאת?")) return;
+  if($("#dsFillDlg").open) commit();   // קודם שומרים את השדה שבעריכה, ורק אז סופרים ריקים (החלון נסגר רק אחרי האישור)
+  // סיכום אחד לפני שמירה: אין חתימה + שדות ריקים (ספירה ושמות ראשונים)
+  const noSig = !DS.items.length && !DS.fields.some(f => f.kind === "sig" && f.value);
+  const emptyF = fieldOrder().filter(f => f.kind !== "check" && !filledF(f));
+  const parts = [];
+  if(noSig) parts.push("לא הוספת חתימה.");
+  if(emptyF.length){
+    const names = emptyF.slice(0, 5).map(f => f.label || (f.kind === "sig" ? "חתימה" : f.kind === "radio" ? "בחירה" : "שדה בלי כותרת"));
+    parts.push(`נשארו ${emptyF.length === 1 ? "שדה אחד ריק" : emptyF.length + " שדות ריקים"}: ${names.join(", ")}${emptyF.length > 5 ? `, ועוד ${emptyF.length - 5}` : ""}.`);
+  }
+  if(parts.length && !await askConfirm(parts.join("\n") + "\n\nלשמור בכל זאת?", { ok: "כן, לשמור", cancel: "חזרה למילוי", danger: false })) return;
   if($("#dsFillDlg").open) closeFill();
   const btn = $("#dsMake"); btn.disabled = true; setStatus("#dsStatus", "בונה את ה-PDF…");
   try{
@@ -646,7 +656,11 @@ $("#dsMake").onclick = async () => {
     if(DS.priv){ $("#dsWipe").hidden = false; if(!can) msg += " במכשיר הזה אין שיתוף ישיר – \"הורד\" שומר עותק במכשיר, ויש למחוק אותו אחרי השליחה."; }
     else pdfFiles.docs = { file: DS.file, url: "" };
     setStatus("#dsStatus", msg, "ok");
-  }catch(_){ setStatus("#dsStatus", "יצירת ה-PDF נכשלה. בדוק את החיבור לאינטרנט ונסה שוב.", "err"); }
+  }catch(err){   // רק כשל טעינת ספרייה מדבר על אינטרנט; שאר הכשלים – במסמך עצמו
+    const m = (err && err.message) || "";
+    setStatus("#dsStatus", m === "lib" ? "ספריית ה-PDF לא נטענה. בדוק את החיבור לאינטרנט ונסה שוב." :
+      /password|encrypt/i.test(m) ? "ה-PDF מוגן בסיסמה, ואי אפשר לבנות ממנו קובץ חתום." :
+      "יצירת ה-PDF נכשלה – המסמך אולי פגום. נסה לשמור אותו מחדש כ-PDF, לטעון שוב, ולחתום מחדש.", "err"); }
   btn.disabled = false;
 };
 async function shareOrOpen(f){ try{ const r = await shareFileRobust(f, "docs"); if(r) return; }catch(_){} openFileFallback(f, "docs"); }

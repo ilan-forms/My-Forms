@@ -230,6 +230,8 @@ body.mf-empty #myForms{border:2px solid var(--btn)}
 .pv-head button{border:none;background:none;font-size:18px;padding:4px 8px}
 .pv-body{flex:1;min-height:0;overflow:auto;background:#e5e7eb;padding:10px;direction:ltr}
 .pv-body img{display:block;width:100%;max-width:none;height:auto;margin:0 auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.pv-page{margin:0 auto 14px}
+.pv-cap{direction:rtl;text-align:center;font-weight:700;font-size:13px;color:#374151;padding:6px 0 2px}
 .pv-doc{background:#fff;overflow:auto}
 .pv-doc{width:760px}
 .pv-doc .ck-report{width:760px;box-sizing:border-box}
@@ -607,6 +609,7 @@ dialog.pre-dlg{width:min(560px,calc(100% - 20px))}
 .pre-prev summary{cursor:pointer;font-weight:700;padding:8px 0}
 #prePrev{max-height:52vh;overflow:auto;background:#e5e7eb;border-radius:10px;padding:8px;display:grid;gap:8px}
 #prePrev canvas{width:100%;height:auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.pre-cap{text-align:center;font-weight:700;font-size:13px;color:#374151;padding:4px 0 2px}
 .pre-flash{outline:3px solid #f59e0b!important;outline-offset:2px;transition:outline-color .3s}
 /* גדלים: בלי טקסט קטן מ-12px, ומטרות מגע של 40px לפחות */
 .chip,.form-card-btn .badge,.ck-today,.ds-page .pn{font-size:12px}

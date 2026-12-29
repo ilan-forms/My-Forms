@@ -41,6 +41,44 @@ const fmtDec = m => hrsNum(m).toFixed(2);
 function range(ym){ const [y,m] = ym.split("-").map(Number); return { from:`${y}-${p2(m)}-01`, to:`${y}-${p2(m)}-${p2(new Date(y,m,0).getDate())}` }; }
 const sortE = a => a.sort((x,y) => (x.work_date+(x.absence && !x.time_in ? "" : t5(x.time_in))).localeCompare(y.work_date+(y.absence && !y.time_in ? "" : t5(y.time_in))));
 
+/* ---------- בדיקות שפיות: חריגים שכדאי לאשר לפני שמירה / הפקת דוח ---------- */
+const LONG_MIN = 14 * 60;   // משמרת של 14 שעות ומעלה – מזהירים (אפשר לאשר, אם היא אמיתית)
+function sanityItems(list, opts){
+  opts = opts || {};
+  const today = opts.today || isoDate(new Date()), items = [], rows = (list || []).filter(x => x && x.work_date);
+  const mins = t => { const [a, b] = t5(t).split(":").map(Number); return a * 60 + b; };
+  const label = x => heDate(x.work_date) + (x.workplace ? ` (${x.workplace})` : "");
+  rows.forEach(x => {
+    if(x.work_date > today) items.push({ ids: [x.id], msg: `דיווח בתאריך עתידי: ${label(x)}` });
+    if(!x.absence && x.time_in && !x.time_out && !(opts.allowOpenToday && x.work_date === today))
+      items.push({ ids: [x.id], msg: `דיווח פתוח בלי שעת יציאה: ${label(x)}, כניסה ${t5(x.time_in)} – השעות שלו לא נספרות בדוח` });
+    if(x.time_in && x.time_out){
+      const dur = rawMin(x), kind = x.absence ? "היעדרות לשעות" : "משמרת";
+      if(mins(x.time_out) === mins(x.time_in))
+        items.push({ ids: [x.id], msg: `כניסה ויציאה באותה שעה (${t5(x.time_in)}) ב-${label(x)} – נספרות 0 שעות` });
+      else if(mins(x.time_out) < mins(x.time_in))
+        items.push({ ids: [x.id], msg: `היציאה (${t5(x.time_out)}) לפני הכניסה (${t5(x.time_in)}) ב-${label(x)} – מתפרש כ${kind} לילה של ${fmtHM(dur)} שעות` });
+      else if(dur >= LONG_MIN)
+        items.push({ ids: [x.id], msg: `${kind} ארוכה של ${fmtHM(dur)} שעות ב-${label(x)} (${t5(x.time_in)}–${t5(x.time_out)})` });
+    }
+  });
+  // חפיפה בין דיווחים באותו יום (יציאה לפני כניסה = עד למחרת)
+  const byDay = {};
+  rows.filter(x => x.time_in && x.time_out && mins(x.time_out) !== mins(x.time_in)).forEach(x => {
+    const s = mins(x.time_in), en = mins(x.time_out);
+    (byDay[x.work_date] = byDay[x.work_date] || []).push({ x, s, e: en < s ? en + 1440 : en });
+  });
+  Object.entries(byDay).forEach(([date, day]) => {
+    for(let i = 0; i < day.length; i++) for(let j = i + 1; j < day.length; j++){
+      const a = day[i], b = day[j];
+      if(a.s < b.e && b.s < a.e)
+        items.push({ ids: [a.x.id, b.x.id], msg: `חפיפה ב-${heDate(date)}: ${a.x.workplace || ""} ${t5(a.x.time_in)}–${t5(a.x.time_out)} חופף ל-${b.x.workplace || ""} ${t5(b.x.time_in)}–${t5(b.x.time_out)}` });
+    }
+  });
+  return items;
+}
+function sanity(list, opts){ return sanityItems(list, opts).map(x => x.msg); }
+
 /* ---------- נתונים: ענן כשמחוברים, אחרת במכשיר ---------- */
 // cloud מוגדר ב-const בסקריפט הראשי, ולכן אינו window.cloud – בודקים אותו ישירות
 const cloudReady = () => { try{ return !!(cloud && cloud.sb && cloud.user); }catch(_){ return false; } };
@@ -451,6 +489,23 @@ function openEditor(x, date, kind){
   $("#ckDlg").returnValue = "";
   $("#ckDlg").showModal();
 }
+/* חזרה לעריכה עם הערכים שהוקלדו (אחרי ביטול של אזהרת שפיות) */
+function reopenEditor(x, row){
+  st.editing = x || null;
+  $("#ckDlgTitle").textContent = x ? "עריכת דיווח" : row.absence ? "דיווח היעדרות" : "הוספת דיווח ידני";
+  setKind(row.absence ? "absence" : "work");
+  if(row.absence){ const rs = [...document.querySelectorAll('input[name="ckAbsType"]')];
+    (rs.find(r => r.value === normAbs(row.absence)) || rs.find(r => r.value === "אחר")).checked = true; setKind("absence"); }
+  $("#ckEdDate").value = row.work_date;
+  const names = WORKPLACES.map(w => w.name); if(row.workplace && !names.includes(row.workplace)) names.push(row.workplace);
+  $("#ckEdWp").innerHTML = names.map(n => `<option>${e(n)}</option>`).join("");
+  $("#ckEdWp").value = row.workplace;
+  $("#ckEdIn").value = t5(row.time_in); $("#ckEdOut").value = t5(row.time_out);
+  $("#ckEdNote").value = row.note || "";
+  $("#ckEdDel").hidden = !x;
+  $("#ckDlg").returnValue = "";
+  $("#ckDlg").showModal();
+}
 const findE = id => [...st.today, ...st.monthList, ...(st.dayList || []), st.open].find(x => x && x.id === id);
 /* ---------- חלון יום: כל ההחתמות של היום + הוספת כניסה / היעדרות לאותו יום ---------- */
 async function openDay(d){
@@ -496,6 +551,19 @@ $("#ckDlg").addEventListener("close", async () => {
       const row = abs
         ? {work_date: $("#ckEdDate").value, workplace: $("#ckEdWp").value, time_in: part ? $("#ckEdIn").value : null, time_out: part ? $("#ckEdOut").value : null, absence: absT, note: $("#ckEdNote").value.trim() || null}
         : {work_date: $("#ckEdDate").value, workplace: $("#ckEdWp").value, time_in: $("#ckEdIn").value, time_out: $("#ckEdOut").value || null, absence: null, note: $("#ckEdNote").value.trim() || null};
+      // בדיקות שפיות על הדיווח הזה (מול שאר הדיווחים של אותו יום) – אזהרה לפני שמירה, לא חסימה
+      const cand = { ...row, id: "__cand" };
+      let others;
+      if(cloudReady() && !navigator.onLine) others = [...(st.today || []), ...(st.monthList || []), ...(st.dayList || [])];
+      else try{ others = await db.list(row.work_date, row.work_date); }
+      catch(_){ others = [...(st.today || []), ...(st.monthList || []), ...(st.dayList || [])]; }
+      others = others.filter(y => y && y.work_date === row.work_date && (!x || y.id !== x.id));
+      const warn = sanityItems([cand, ...others], { allowOpenToday: true }).filter(it => it.ids.includes("__cand"));
+      if(warn.length && typeof askConfirm === "function"){
+        const ok = await askConfirm("שים לב:\n• " + warn.map(w => w.msg).join("\n• ") + "\n\nלשמור בכל זאת?",
+          { ok: "כן, לשמור", cancel: "חזרה לעריכה", danger: false });
+        if(!ok){ reopenEditor(x, row); return; }
+      }
       if(x) await db.update(x.id, row); else await db.insert(row);
     } else { if(st.dayOpen) openDay(st.dayOpen); return; }
     await refresh();
@@ -764,8 +832,15 @@ async function generate(){
   const o = opts();
   if(!o.month) throw new Error("יש לבחור חודש");
   if(!o.workplaces.length) throw new Error("יש לבחור לפחות מקום עבודה אחד");
+  const {from,to} = range(o.month), entries = await db.list(from,to);
+  // סיכום חריגים מהחודש והמקומות שנבחרו – אישור אחד לפני ההפקה (make / drive / share עוברים כאן)
+  const warn = sanity(entries.filter(x => o.workplaces.includes(canonWp(x.workplace))));
+  if(warn.length && window.PRE && typeof PRE.checkGeneric === "function"){
+    const ok = await PRE.checkGeneric({ title: "חריגים בדוח הנוכחות", hard: [], warn: warn.map(msg => ({ msg })), empty: [] });
+    if(!ok){ const err = new Error("הפקת הדוח בוטלה. אפשר לתקן את הדיווחים ולנסות שוב."); err.name = "AbortError"; throw err; }
+  }
   await needLib(o.fmt);
-  const {from,to} = range(o.month), rep = buildReport(o, await db.list(from,to));
+  const rep = buildReport(o, entries);
   const blob = o.fmt === "docx" ? await makeDocx(rep) : o.fmt === "xlsx" ? await makeXlsx(rep) : await makePdf(rep);
   return new File([blob], `${fileBase(rep)}.${o.fmt}`, { type: MIME[o.fmt] });
 }
@@ -1125,7 +1200,7 @@ document.addEventListener("visibilitychange", () => { if(document.visibilityStat
 window.addEventListener("focus", () => quickSync());
 
 window.CK = {
-  refresh, enter: refresh, buildReport, reportHTML, makeDocx, makeXlsx, htmlPdf, needLib, db, st, get WORKPLACES(){ return WORKPLACES; }, setPlaces,
+  refresh, enter: refresh, buildReport, reportHTML, makeDocx, makeXlsx, htmlPdf, needLib, db, st, sanity, get WORKPLACES(){ return WORKPLACES; }, setPlaces,
   dashActs(acts){ const o = st.open; if(!o || o.work_date === isoDate(new Date())) return;
     const today = o.work_date === isoDate(new Date());
     acts.unshift({ text: today ? `שעון נוכחות – בעבודה ב${o.workplace}` : "שעון נוכחות – דיווח פתוח מיום קודם",

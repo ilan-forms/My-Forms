@@ -504,17 +504,29 @@ function sigData(){ const s=store.get("att_sig"); if(!s) return Promise.resolve(
 
 let lastFile=null;
 $("#make").onclick=async()=>{
-  const btn=$("#make"); btn.disabled=true; setStatus("#s5status","בונה את הקובץ…");
+  const btn=$("#make"); btn.disabled=true; setStatus("#s5status","בודק לפני הפקה…");
   try{
     if(!window.JSZip) throw new Error("ספריית הוורד לא נטענה. בדוק את החיבור לאינטרנט ונסה שוב.");
     if(!S.rows.length) throw new Error("עדיין לא סומנו ימים בלוח בשלב 3.");
-    const data={month:$("#month").value.trim(),name:$("#name").value.trim(),tz:$("#tz").value.trim(),rows:S.rows,sig:await sigData()};
+    const pdfData={month:$("#month").value.trim(),name:$("#name").value.trim(),tz:$("#tz").value.trim(),
+      rows:S.rows.map(r=>({date:r.date,in:r.in,out:r.out,note:noteOf(r)}))};
+    if(window.PRE&&PRE.checkGeneric){
+      const warn=[], empty=[], missN=S.rows.filter(r=>!rowDone(r)).length;
+      if(missN) warn.push({msg:`ב-${missN} ימים עדיין חסרה שעה מלאה (כניסה ויציאה).`});
+      if(!pdfData.month) empty.push({msg:"חודש",el:$("#month")});
+      if(!pdfData.name) empty.push({msg:"שם",el:$("#name")});
+      try{ (await measureDrawIssues("work",pdfData)).forEach(m=>warn.push({msg:m})); }catch(e){ console.error(e); }
+      if(!(await PRE.checkGeneric({title:"בדיקה לפני הפקה · כרטיס נוכחות",warn,empty,previewBlob:()=>buildPdf("work",pdfData)}))){
+        setStatus("#s5status",""); return; }
+    }
+    setStatus("#s5status","בונה את הקובץ…");
+    const data={month:pdfData.month,name:pdfData.name,tz:pdfData.tz,rows:S.rows,sig:await sigData()};
     const {blob,filled,warn}=await buildDocx(data);
     const ym=(S.rows[0].date||"").slice(0,7);
     const fname=`כרטיס_נוכחות_${data.month.replace(/\s+/g,"_")||ym}.docx`;
     const a=$("#dl"); if(a.href) URL.revokeObjectURL(a.href); a.href=URL.createObjectURL(blob); a.download=fname; a.click();
     lastFile=new File([blob],fname,{type:blob.type}); renderDash(); $("#driveBtn").hidden=!driveOn();
-    preparePdf("work",{month:data.month,name:data.name,tz:data.tz,rows:S.rows.map(r=>({date:r.date,in:r.in,out:r.out,note:r.note}))},fname);
+    preparePdf("work",pdfData,fname);
     const missing=S.rows.filter(r=>!rowDone(r)).length;
     let msg=`הקובץ מוכן: ${filled} ימים מולאו.`;
     if(cloud.user){ const ok=await cloudSaveReport(blob,ym,"work"); msg+= ok?" נשמר גם בענן.":" השמירה בענן נכשלה."; } if(missing) msg+=` שים לב: ב-${missing} ימים עדיין חסרה שעה.`;
@@ -577,18 +589,32 @@ $("#school").value=store.get("att_school")||"";
 $("#school").addEventListener("input",e=>{ store.set("att_school",e.target.value); staleGefen(); renderG(); });
 let gLast=null;
 $("#gMake").onclick=async()=>{
-  const btn=$("#gMake"); btn.disabled=true; setStatus("#gMakeStatus","בונה את הקובץ…");
+  const btn=$("#gMake"); btn.disabled=true; setStatus("#gMakeStatus","בודק לפני הפקה…");
   try{
     if(!window.JSZip) throw new Error("ספריית הוורד לא נטענה. בדוק את החיבור לאינטרנט ונסה שוב.");
     const rows=G.rows.filter(r=>r.date);
     if(!rows.length) throw new Error("אין שורות בדוח. טען את השעות משעון הנוכחות או הוסף שורה.");
     const bad=rows.filter(r=>toMin(r.in)==null||toMin(r.out)==null).length;
-    const data={school:$("#school").value.trim(),name:$("#name").value.trim(),tz:$("#tz").value.trim(),month:$("#gMonth").value.trim(),rows,sig:await sigData()};
+    const pdfData={school:$("#school").value.trim(),name:$("#name").value.trim(),tz:$("#tz").value.trim(),month:$("#gMonth").value.trim(),rows};
+    if(window.PRE&&PRE.checkGeneric){
+      const warn=[], empty=[];
+      if(bad) warn.push({msg:`ב-${bad} שורות חסרה שעת התחלה או שעת סיום.`});
+      const backwards=rows.filter(r=>toMin(r.in)!=null&&toMin(r.out)!=null&&toMin(r.out)<=toMin(r.in)).length;
+      if(backwards) warn.push({msg:`ב-${backwards} שורות שעת הסיום לא מאוחרת משעת ההתחלה.`});
+      if(!pdfData.school) empty.push({msg:"שם בית הספר",el:$("#school")});
+      if(!pdfData.month) empty.push({msg:"חודש ושנה",el:$("#gMonth")});
+      if(!pdfData.name) empty.push({msg:"שם הפסיכולוג.ית",el:$("#name")});
+      try{ (await measureDrawIssues("gefen",pdfData)).forEach(m=>warn.push({msg:m})); }catch(e){ console.error(e); }
+      if(!(await PRE.checkGeneric({title:'בדיקה לפני הפקה · דוח גפ"ן',warn,empty,previewBlob:()=>buildPdf("gefen",pdfData)}))){
+        setStatus("#gMakeStatus",""); return; }
+    }
+    setStatus("#gMakeStatus","בונה את הקובץ…");
+    const data={...pdfData,sig:await sigData()};
     const {blob,filled,warn}=await buildDocx(data,"gefen");
     const ym=monthOf(rows.map(r=>r.date));
     const fname=`דיווח_גפן_${(data.month||ym).replace(/\s+/g,"_")}.docx`;
     const a=$("#dl"); if(a.href) URL.revokeObjectURL(a.href); a.href=URL.createObjectURL(blob); a.download=fname; a.click();
-    gLast=new File([blob],fname,{type:blob.type}); renderDash(); $("#gDriveBtn").hidden=!driveOn(); preparePdf("gefen",{school:data.school,name:data.name,tz:data.tz,month:data.month,rows},fname);
+    gLast=new File([blob],fname,{type:blob.type}); renderDash(); $("#gDriveBtn").hidden=!driveOn(); preparePdf("gefen",pdfData,fname);
     let msg=`הדוח מוכן: ${filled} שורות, סה"כ ${fmtHM(rows.reduce((s,r)=>s+gDur(r),0))} שעות.`;
     if(cloud.user){ const ok=await cloudSaveReport(blob,ym,"gefen"); msg+= ok?" נשמר גם בענן.":" השמירה בענן נכשלה."; }
     if(bad) msg+=` שים לב: ב-${bad} שורות חסרה שעה.`; if(!data.school) msg+=" שם בית הספר ריק."; if(!data.sig) msg+=" לא נוספה חתימה כי אין חתימה שמורה.";
@@ -617,17 +643,35 @@ function pdfCanvas(){
   x.direction="rtl"; x.textBaseline="middle"; return {c,x};
 }
 const pf=(bold,size)=>`${bold?"700 ":""}${size}px ${PDF_FONT}`;
+/*DRAW_ISSUES_START*/
+/* אזהרות ציור: בזמן מדידה (measureDrawIssues) פונקציות הציור מדווחות כאן על טקסט
+   שנחתך, גולש מהעמוד או נכתב בכתב קטן מ-8, עם שם השדה בעברית. בציור רגיל
+   (הפקה/תצוגה) אין אספן פעיל, אז שום דבר לא משתנה במראה הפלט. */
+const DRAW_ISSUE_STACK=[];
+function drawIssue(msg){ const top=DRAW_ISSUE_STACK[DRAW_ISSUE_STACK.length-1];
+  if(top&&msg&&!top.seen.has(msg)){ top.seen.add(msg); top.list.push(msg); } }
+function drawCut(label){ if(label) drawIssue(`הטקסט בשדה „${label}” ארוך מדי וייחתך ב-PDF.`); }
+function drawSmall(label){ if(label) drawIssue(`הכתב בשדה „${label}” קטן מ-8 ועלול להיות קשה לקריאה ב-PDF.`); }
+function drawOverflow(label){ if(label) drawIssue(`התוכן בשדה „${label}” גולש מהעמוד ב-PDF ולא יופיע במלואו.`); }
+async function withDrawIssues(fn){ const c={list:[],seen:new Set()}; DRAW_ISSUE_STACK.push(c);
+  try{ await fn(); } finally{ const i=DRAW_ISSUE_STACK.indexOf(c); if(i>=0) DRAW_ISSUE_STACK.splice(i,1); }
+  return c.list; }
+/*DRAW_ISSUES_END*/
 function ptext(x,str,px,py,o){ o=o||{}; x.font=pf(o.bold,o.size||13); x.textAlign=o.align||"right"; x.fillText(String(str==null?"":str),px,py); return x.measureText(String(str==null?"":str)).width; }
-// text inside a cell [x0,x1]: shrink if needed, then split into two lines
+// text inside a cell [x0,x1]: shrink if needed, then split into two lines.
+// o.label (שם שדה בעברית) מפעיל דיווח לאספן האזהרות: כתב קטן מ-8, או שורה שנייה שעדיין גולשת מהתא.
 function pcell(x,str,x0,x1,y0,h,o){
   o=o||{}; str=String(str==null?"":str); if(!str) return;
+  if(o.label&&(o.size||13)<8) drawSmall(o.label);
   const pad=5, w=x1-x0-2*pad, ax=o.align==="center"?(x0+x1)/2:x1-pad, mid=y0+h/2;
   let size=o.size||13;
   for(;size>=9;size-=0.5){ x.font=pf(o.bold,size); if(x.measureText(str).width<=w) return ptext(x,str,ax,mid,{...o,size}); }
   size=Math.max(9,(o.size||13)-2); x.font=pf(o.bold,size);
   const words=str.split(" "); let l1="";
   while(words.length && x.measureText((l1?l1+" ":"")+words[0]).width<=w) l1+=(l1?" ":"")+words.shift();
-  ptext(x,l1,ax,mid-size*0.55,{...o,size}); ptext(x,words.join(" "),ax,mid+size*0.55,{...o,size});
+  const l2=words.join(" ");
+  if(o.label&&(x.measureText(l1).width>w||x.measureText(l2).width>w)) drawCut(o.label);
+  ptext(x,l1,ax,mid-size*0.55,{...o,size}); ptext(x,l2,ax,mid+size*0.55,{...o,size});
 }
 function pfill(x,x0,y0,w,h,col){ x.save(); x.fillStyle=col; x.fillRect(x0,y0,w,h); x.restore(); }
 function pline(x,x0,y0,x1,y1){ x.beginPath(); x.moveTo(x0,y0); x.lineTo(x1,y1); x.stroke(); }
@@ -637,22 +681,24 @@ function pgrid(x,edges,tops){
   tops.forEach(t=>pline(x,L,t,R,t)); edges.forEach(e=>pline(x,e,T,e,B));
 }
 // "label: value" with the value underlined, right-aligned at xr
-function plabelValue(x,label,value,xr,y,size){
+function plabelValue(x,label,value,xr,y,size,field){
   const lw=ptext(x,label,xr,y,{size}); const vx=xr-lw-8;
   const txt="  "+(value||"")+"    "; x.font=pf(false,size); const vw=x.measureText(txt).width;
+  if(field&&value&&vx-vw<40) drawCut(field);
   ptext(x,txt,vx,y,{size}); pline(x,vx-vw,y+size*0.62,vx,y+size*0.62);
 }
 // signature line: label, then a line to its left with the signature image sitting on it
 function psign(x,label,xr,y,lineLen,sig,size){
+  if(y+size*0.55>A4H-6) drawOverflow(label.replace(/[:.\s]+$/,""));
   const lw=ptext(x,label,xr,y,{size}); const x1=xr-lw-6, x0=x1-lineLen, ly=y+size*0.55;
   pline(x,x0,ly,x1,ly);
   if(sig){ const bw=Math.min(lineLen-10,150), bh=48; const k=Math.min(bw/sig.width,bh/sig.height);
     const w=sig.width*k, h=sig.height*k; x.drawImage(sig,(x0+x1)/2-w/2,ly-h+4,w,h); }
 }
 function drawWork(x,d,sig){
-  ptext(x,"כרטיס נוכחות חודשי - "+(d.month||""),A4W/2,98,{bold:true,size:16,align:"center"});
+  if(ptext(x,"כרטיס נוכחות חודשי - "+(d.month||""),A4W/2,98,{bold:true,size:16,align:"center"})>A4W-80) drawCut("חודש");
   const R=675, L=119, W=R-L;
-  plabelValue(x,"שם:",d.name,R,140,15); plabelValue(x,"ת.ז:",d.tz,R,174,15);
+  plabelValue(x,"שם:",d.name,R,140,15,"שם"); plabelValue(x,"ת.ז:",d.tz,R,174,15,"ת.ז.");
   // columns right to left: date, in, out, notes, on-call
   const fr=[0.148,0.128,0.121,0.415,0.188]; const ed=[R]; fr.forEach(f=>ed.push(ed[ed.length-1]-f*W)); ed[ed.length-1]=L;
   const cols=ed.slice(0,-1).map((r,i)=>[ed[i+1],r]);
@@ -662,7 +708,7 @@ function drawWork(x,d,sig){
   const byDay={}; d.rows.forEach(r=>byDay[+r.date.split("-")[2]]=r);
   for(let i=1;i<=31;i++){ const y=top+hh+rh*(i-1), r=byDay[i];
     pcell(x,String(i),cols[0][0],cols[0][1],y,rh,{size:13});
-    if(r){ pcell(x,r.in,cols[1][0],cols[1][1],y,rh,{size:13,align:"center"}); pcell(x,r.out,cols[2][0],cols[2][1],y,rh,{size:13,align:"center"}); pcell(x,r.note,cols[3][0],cols[3][1],y,rh,{size:12}); } }
+    if(r){ pcell(x,r.in,cols[1][0],cols[1][1],y,rh,{size:13,align:"center",label:"שעת כניסה"}); pcell(x,r.out,cols[2][0],cols[2][1],y,rh,{size:13,align:"center",label:"שעת יציאה"}); pcell(x,r.note,cols[3][0],cols[3][1],y,rh,{size:12,label:"הערות"}); } }
   const by=tops[tops.length-1]+48;
   psign(x,"חתימת הפסיכולוג/ית:",R,by,170,sig,15); psign(x,"חתימת המנהלת:",R,by+40,140,null,15);
 }
@@ -673,7 +719,7 @@ function drawGefen(x,d,sig){
   const dt=[dTop]; for(let i=1;i<=4;i++) dt.push(dTop+dh*i);
   pgrid(x,[dL,dSplit,dR],dt);
   [['שם ביה"ס',d.school],["שם הפסיכולוג.ית",d.name],["ת.ז.",d.tz],["חודש ושנה",d.month]].forEach(([l,v],i)=>{
-    pcell(x,l,dSplit,dR,dTop+dh*i,dh,{size:15}); pcell(x,v,dL,dSplit,dTop+dh*i,dh,{size:15}); });
+    pcell(x,l,dSplit,dR,dTop+dh*i,dh,{size:15}); pcell(x,v,dL,dSplit,dTop+dh*i,dh,{size:15,label:l}); });
   // hours table, columns right to left: date, weekday, start, end, total
   const R=705, wd=[121,121,121,109,136]; const ed=[R]; wd.forEach(w=>ed.push(ed[ed.length-1]-w)); const L=ed[ed.length-1];
   const cols=ed.slice(0,-1).map((r,i)=>[ed[i+1],r]);
@@ -688,33 +734,40 @@ function drawGefen(x,d,sig){
   ["תאריך","יום בשבוע","שעת התחלה","שעת סיום",'סה"כ שעות עבודה'].forEach((t,i)=>pcell(x,t,cols[i][0],cols[i][1],top,hh,{size:15,bold:true}));
   let sum=0;
   d.rows.forEach((r,i)=>{ const y=top+hh+rh*i, m=gDur(r); sum+=m; const fs=Math.min(15,rh*0.62);
-    pcell(x,fmtDate(r.date),cols[0][0],cols[0][1],y,rh,{size:fs}); pcell(x,dayFull(r.date),cols[1][0],cols[1][1],y,rh,{size:fs});
-    pcell(x,r.in,cols[2][0],cols[2][1],y,rh,{size:fs}); pcell(x,r.out,cols[3][0],cols[3][1],y,rh,{size:fs}); pcell(x,fmtHM(m),cols[4][0],cols[4][1],y,rh,{size:fs}); });
+    pcell(x,fmtDate(r.date),cols[0][0],cols[0][1],y,rh,{size:fs,label:'שורות דוח הגפ"ן'}); pcell(x,dayFull(r.date),cols[1][0],cols[1][1],y,rh,{size:fs,label:'שורות דוח הגפ"ן'});
+    pcell(x,r.in,cols[2][0],cols[2][1],y,rh,{size:fs,label:'שורות דוח הגפ"ן'}); pcell(x,r.out,cols[3][0],cols[3][1],y,rh,{size:fs,label:'שורות דוח הגפ"ן'}); pcell(x,fmtHM(m),cols[4][0],cols[4][1],y,rh,{size:fs,label:'שורות דוח הגפ"ן'}); });
   pcell(x,'סה"כ',cols[3][0],cols[3][1],tb,totH,{size:15,bold:true}); pcell(x,fmtHM(sum),cols[4][0],cols[4][1],tb,totH,{size:15,bold:true});
   const sy=tb+totH+60;
+  if(sy+88+15>A4H) drawOverflow("חתימות");
   psign(x,"חתימת הפסיכולוג.ית",R,sy,175,sig,15); psign(x,'חתימת מנהל.ת ביה"ס',R,sy+44,150,null,15); psign(x,'חתימת מנהלת שפ"ח חיפה',R,sy+88,150,null,15);
 }
 function wrapLines(x,str,maxW,size,bold){ x.font=pf(bold,size); const out=[];
   String(str).split(/\n/).forEach(par=>{ let row=""; par.split(/\s+/).filter(Boolean).forEach(w=>{ const t=row?row+" "+w:w; if(row && x.measureText(t).width>maxW){ out.push(row); row=w; } else row=t; }); out.push(row); });
   return out; }
-function fitText(x,str,maxW,size,bold){ x.font=pf(bold,size); str=String(str); if(x.measureText(str).width<=maxW) return str;
+function fitText(x,str,maxW,size,bold,label){ x.font=pf(bold,size); str=String(str);
+  if(label&&size<8) drawSmall(label);
+  if(x.measureText(str).width<=maxW) return str;
+  if(label) drawCut(label);
   while(str.length>1 && x.measureText(str+"…").width>maxW) str=str.slice(0,-1); return str+"…"; }
 /* טופס המענק: אותו מצב נתונים כמו בקובץ הוורד, בצורה של סיכום חד-עמודי */
 function drawFormPdf(x,d,sig){
   const R=A4W-44, L=44, W=R-L, colW=W/2; let y=50;
-  ptext(x,d.title,A4W/2,y,{bold:true,size:22,align:"center"}); y+=26;
-  if(d.subtitle){ ptext(x,fitText(x,d.subtitle,W,12),A4W/2,y,{size:12,align:"center"}); y+=18; }
+  if(ptext(x,d.title,A4W/2,y,{bold:true,size:22,align:"center"})>W) drawCut("כותרת");
+  y+=26;
+  if(d.subtitle){ ptext(x,fitText(x,d.subtitle,W,12,false,"כותרת משנה"),A4W/2,y,{size:12,align:"center"}); y+=18; }
   y+=10;
-  const item=(it,px,w)=>{ const lab=it[0]+": "; const lw=ptext(x,lab,px,y,{bold:true,size:12}); ptext(x,fitText(x,it[1]||"—",w-lw-10,12),px-lw,y,{size:12}); };
+  const item=(it,px,w)=>{ const lab=it[0]+": "; const lw=ptext(x,lab,px,y,{bold:true,size:12}); ptext(x,fitText(x,it[1]||"—",w-lw-10,12,false,it[0]),px-lw,y,{size:12}); };
   d.sections.forEach(sec=>{
     ptext(x,sec.t,R,y,{bold:true,size:14}); y+=8; pline(x,L,y,R,y); y+=17;
     if(sec.items){ const its=sec.items; let i=0;
       while(i<its.length){ const a=its[i], b=its[i+1];
         if(a[2]){ item(a,R,W); i++; } else { item(a,R,colW); if(b&&!b[2]){ item(b,R-colW,colW); i+=2; } else i++; }
         y+=21; } }
-    if(sec.text){ wrapLines(x,sec.text,W,12).forEach(l=>{ ptext(x,l,R,y,{size:12}); y+=18; }); }
+    if(sec.text){ wrapLines(x,sec.text,W,12).forEach(l=>{ if(y>A4H-90) drawOverflow(sec.t.replace(/^[א-ת]\.\s*/,"")); ptext(x,l,R,y,{size:12}); y+=18; }); }
+    else if(y>A4H-90) drawOverflow(sec.t.replace(/^[א-ת]\.\s*/,""));
     y+=8; });
   y+=14;
+  if(y+52>A4H-10) drawOverflow("חתימה ותאריך");
   const lw=ptext(x,(d.signLabel||"חתימה")+":",R,y+28,{bold:true,size:13}), lineR=R-lw-10, lineL=lineR-210;
   pline(x,lineL,y+34,lineR,y+34);
   if(sig){ try{ const h=48, w=Math.min(190,h*sig.width/sig.height); x.drawImage(sig,lineR-w-6,y-14,w,h); }catch(e){} }
@@ -727,30 +780,32 @@ function drawHofeshPdf(x,d,sig,logo){
   const v=d.vals||{}, R=753, L=40, NB="\u00A0", dots=n=>"…".repeat(n);
   const rr=(x0,y0,x1,y1,r)=>{ x.beginPath(); x.moveTo(x0+r,y0); x.arcTo(x1,y0,x1,y1,r); x.arcTo(x1,y1,x0,y1,r); x.arcTo(x0,y1,x0,y0,r); x.arcTo(x0,y0,x1,y0,r); x.closePath(); x.stroke(); };
   const dotted=(x0,x1,y)=>{ x.save(); x.setLineDash([1.6,2.4]); x.lineWidth=1.1; pline(x,x0,y,x1,y); x.restore(); };
-  const val=(t,cx,y,size)=>{ if(t) ptext(x,t,cx,y,{bold:true,size:size||15,align:"center"}); };
+  const val=(t,cx,y,size,label,maxW)=>{ if(!t) return; const w=ptext(x,t,cx,y,{bold:true,size:size||15,align:"center"});
+    if(label&&maxW&&w>maxW) drawCut(label); };
   const lab=(t,cx,y)=>ptext(x,t,cx,y,{size:14,align:"center"});
   const head=(t,y)=>ptext(x,t,R,y,{bold:true,size:17.5});
   x.lineWidth=1.3; x.strokeStyle="#000"; x.fillStyle="#000";
   // header: recipient, logo, title
   ptext(x,"אל: מנהל המחלקה/היחידה",R,84,{bold:true,size:16.5});
-  dotted(287,505,95); val(v.dept,396,84);
+  dotted(287,505,95); val(v.dept,396,84,15,"מחלקה/יחידה",218);
   if(logo) x.drawImage(logo,L+6,34,130,58);
   ptext(x,"בקשת יציאה לחופש",A4W/2,128,{bold:true,size:35,align:"center"});
   // ---- part A ----
   head("חלק א׳ - ימולא ע״י העובד(ת)",170); rr(L+1,186,R-1,471,12);
   x.lineWidth=1; for(let i=1;i<=9;i++){ const x1=718-(i-1)*22.7, x0=x1-22.7; x.strokeRect(x0,198,22.7,29); if(v["id"+i]) ptext(x,v["id"+i],(x0+x1)/2,213,{bold:true,size:16,align:"center"}); }
-  dotted(279,471,227); dotted(46,238,227); val(v.firstName,375,213,16); val(v.lastName,142,213,16);
+  dotted(279,471,227); dotted(46,238,227); val(v.firstName,375,213,16,"שם פרטי",192); val(v.lastName,142,213,16,"שם משפחה",192);
   lab("מס׳ זהות",615,237); lab("שם פרטי",375,237); lab("ושם משפחה",142,237);
   // sentences with dotted-underlined values
-  const line=(y,parts)=>{ let cx=745; parts.forEach(p=>{ if(typeof p==="string"){ cx-=ptext(x,p,cx,y,{size:15.3}); } else { const t=p.v||NB.repeat(p.n||12); const w=ptext(x,t,cx,y,{size:15.3,bold:true}); dotted(cx-w,cx,y+9); cx-=w; } }); };
-  line(262,["הנני מבקש(ת) לצאת לחופשה החל מתאריך ",{v:v.fromDate,n:20}," ועד תאריך ",{v:v.toDate,n:20}," כולל."]);
-  line(286,["סה״כ ",{v:v.days,n:14}," ימים."]);
+  const line=(y,parts,label)=>{ let cx=745; parts.forEach(p=>{ if(typeof p==="string"){ cx-=ptext(x,p,cx,y,{size:15.3}); } else { const t=p.v||NB.repeat(p.n||12); const w=ptext(x,t,cx,y,{size:15.3,bold:true}); dotted(cx-w,cx,y+9); cx-=w; } });
+    if(label&&cx<L) drawCut(label); };
+  line(262,["הנני מבקש(ת) לצאת לחופשה החל מתאריך ",{v:v.fromDate,n:20}," ועד תאריך ",{v:v.toDate,n:20}," כולל."],"תאריכי החופשה");
+  line(286,["סה״כ ",{v:v.days,n:14}," ימים."],"סה\"כ ימים");
   ptext(x,"במקרה הצורך ניתן להתקשר איתי לפי הכתובת:",745,310,{size:15.3});
-  dotted(46,718,345); val(v.settlement,382,334); lab("הישוב",382,355);
+  dotted(46,718,345); val(v.settlement,382,334,15,"הישוב",672); lab("הישוב",382,355);
   dotted(431,718,388); dotted(238,411,388); dotted(46,218,388);
-  val(v.street,575,377); val(v.house,325,377); val(v.phone,132,377);
+  val(v.street,575,377,15,"רחוב",287); val(v.house,325,377,15,"מס' הבית",173); val(v.phone,132,377,15,"טלפון",172);
   lab("רחוב",575,398); lab("מס׳ הבית",325,398); lab("טלפון",132,398);
-  dotted(503,723,449); dotted(46,266,449); val(v.sigDate,613,440);
+  dotted(503,723,449); dotted(46,266,449); val(v.sigDate,613,440,15,"תאריך החתימה",220);
   if(sig){ try{ const h=48, w=Math.min(190,h*sig.width/sig.height); x.drawImage(sig,156-w/2,448-h-2,w,h); }catch(e){} }
   lab("תאריך",613,460); lab("חתימה",156,460);
   // ---- part B (manager) ----
@@ -780,12 +835,14 @@ function drawHofeshPdf(x,d,sig,logo){
 function drawHofeshMgr(x,v){   // חלק ב׳ כפי שהמנהלת מילאה (מיקומים זהים לציור הריק)
   const mark=y=>ptext(x,"✓",738.5,y,{bold:true,size:15,align:"center"});
   const w=(t,sz)=>{ x.font=pf(false,sz); return x.measureText(t).width; };
-  const fit=(t,cx,y,maxW)=>{ let sz=15; while(sz>9 && w(t,sz)>maxW) sz-=0.5; ptext(x,t,cx,y,{bold:true,size:sz,align:"center"}); };
-  if(v.mEnt){ mark(530); let cx=726-w("הנ״ל זכאי ל ",14.7); if(v.mEntDays) fit(v.mEntDays,cx-61,527,118); cx-=122.1+w(" ימי חופשה עד תאריך ",14.7); if(v.mEntUntil) fit(v.mEntUntil,cx-73,527,142); }
+  const fit=(t,cx,y,maxW,label)=>{ let sz=15; while(sz>9 && w(t,sz)>maxW) sz-=0.5;
+    if(label&&w(t,sz)>maxW) drawCut(label);
+    ptext(x,t,cx,y,{bold:true,size:sz,align:"center"}); };
+  if(v.mEnt){ mark(530); let cx=726-w("הנ״ל זכאי ל ",14.7); if(v.mEntDays) fit(v.mEntDays,cx-61,527,118,"ימי זכאות (מנהלת)"); cx-=122.1+w(" ימי חופשה עד תאריך ",14.7); if(v.mEntUntil) fit(v.mEntUntil,cx-73,527,142,"זכאות עד תאריך (מנהלת)"); }
   if(v.mOk) mark(554);
-  if(v.mNo){ mark(578); const cx=726-w("אינני מאשר את הבקשה מסיבה ",14.7); if(v.mReason) fit(v.mReason,cx-203,575,400); }
-  if(v.mNote){ let sz=14; while(sz>9 && w(v.mNote,sz)>690) sz-=0.5; ptext(x,v.mNote,740,600,{size:sz}); }
-  if(v.mName) fit(v.mName,613,670,210); if(v.mDate) ptext(x,v.mDate,376,670,{bold:true,size:15,align:"center"});
+  if(v.mNo){ mark(578); const cx=726-w("אינני מאשר את הבקשה מסיבה ",14.7); if(v.mReason) fit(v.mReason,cx-203,575,400,"סיבת אי-אישור (מנהלת)"); }
+  if(v.mNote){ let sz=14; while(sz>9 && w(v.mNote,sz)>690) sz-=0.5; if(w(v.mNote,sz)>690) drawCut("הערת המנהלת"); ptext(x,v.mNote,740,600,{size:sz}); }
+  if(v.mName) fit(v.mName,613,670,210,"שם המנהלת"); if(v.mDate) ptext(x,v.mDate,376,670,{bold:true,size:15,align:"center"});
   const im=v.__msigImg; if(im){ try{ const h=44, ww=Math.min(190,h*im.width/im.height); x.drawImage(im,148-ww/2,680-h-2,ww,h); }catch(e){} }
 }
 
@@ -817,6 +874,7 @@ function canvasToPdf(cs){   // עמוד אחד או כמה (מערך של קנב
   return new Blob(parts,{type:"application/pdf"});
 }
 async function buildPdf(kind,d){
+  if(kind==="outside") return OUTW.build(d);   // ה-PDF המקורי (3 עמודים) עם שכבת הערכים על הראשון
   await pdfFonts();
   const s=store.get("att_sig"); const sig=s?await loadImg(s).catch(()=>null):null;
   const logo=kind==="hofesh"?await loadImg("data:image/png;base64,"+HAIFA_LOGO_B64).catch(()=>null):null;
@@ -827,6 +885,28 @@ async function buildPdf(kind,d){
   else drawWork(x,d,sig);
   return canvasToPdf(extra.length?[c,...extra]:c);
 }
+/* מדידת אזהרות ציור בלי להפיק קובץ: מציירים את אותו ציור של ה-PDF על canvas מחוץ
+   למסך, עם אספן פעיל, ומחזירים הודעות עברית ייחודיות (חיתוך / גלישה / כתב קטן מ-8).
+   kind: work|gefen|maanak|hofesh|absence|outside|custom.
+   data: כמו ב-buildPdf (לטפסי FORMS זה d.pdf; לכרטיס/גפ"ן אובייקט הנתונים של preparePdf).
+   outside נמדד דרך שכבת ה-overlay בלבד (בלי לטעון את קובץ המקור). */
+async function measureDrawIssues(kind,data){
+  if(!data) return [];
+  return withDrawIssues(async()=>{
+    if(kind==="outside"){ await OUTW.measure(data); return; }
+    await pdfFonts();
+    const s=store.get("att_sig"); const sig=s?await loadImg(s).catch(()=>null):null;
+    const logo=kind==="hofesh"?await loadImg("data:image/png;base64,"+HAIFA_LOGO_B64).catch(()=>null):null;
+    const {x}=pdfCanvas(); const extra=[];
+    if(kind==="custom"){ await CUSTOM.preload(data); drawCustomPdf(x,data,sig,extra); }
+    else if(kind==="gefen") drawGefen(x,data,sig);
+    else if(kind==="hofesh") drawHofeshPdf(x,data,sig,logo);
+    else if(kind==="absence") drawAbsencePdf(x,data,sig);
+    else if(kind==="maanak") drawFormPdf(x,data,sig);
+    else if(kind==="work") drawWork(x,data,sig);
+  });
+}
+window.measureDrawIssues=measureDrawIssues;
 
 // buttons: "שתף PDF" (only where the browser can share files) and "הורד PDF" (a plain link, works everywhere)
 const PDF_UI={
@@ -880,7 +960,7 @@ function openFileFallback(file,kind){
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 async function preparePdf(kind,data,docName,pre){
-  const ui=PDF_UI[kind]; if(!ui) return; $(ui.share).hidden=true; $(ui.dl).hidden=true; setStatus(ui.status,"מכין PDF…");
+  const ui=PDF_UI[kind]; if(!ui) return; hidePdf(kind); setStatus(ui.status,"מכין PDF…");   // מוחק גם את הקובץ הישן, שלא יישאר כפתור שיתוף עליו בכשל
   const gen=(pdfGen[kind]=(pdfGen[kind]||0)+1);
   try{
     const blob=pre||await buildPdf(kind,data);
@@ -892,7 +972,8 @@ async function preparePdf(kind,data,docName,pre){
     let can=false; try{ can=!!(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})); }catch(e){}
     $(ui.share).hidden=!can;
     setStatus(ui.status,can?'ה-PDF מוכן. "שתף PDF" לשליחה בוואטסאפ או במייל, או "הורד PDF" לשמירה בטלפון.':'ה-PDF מוכן. לחץ "הורד PDF", ואז פתח אותו מההורדות כדי לשתף.',"ok");
-  }catch(e){ console.error(e); setStatus(ui.status,"יצירת ה-PDF נכשלה ("+((e&&e.message)||"שגיאה לא ידועה")+"). קובץ הוורד תקין, אפשר להפיק שוב.","err"); }
+  }catch(e){ console.error(e); if(gen===pdfGen[kind]) hidePdf(kind);
+    setStatus(ui.status,"יצירת ה-PDF נכשלה ("+((e&&e.message)||"שגיאה לא ידועה")+"). "+(kind==="outside"?"אפשר להפיק שוב.":"קובץ הוורד תקין, אפשר להפיק שוב."),"err"); }
 }
 ["work","gefen","maanak","hofesh","absence","outside","custom"].forEach(kind=>{
   const ui=PDF_UI[kind]; if(!ui) return;
@@ -1215,14 +1296,17 @@ FORMS.custom.build=CUSTOM.build;
 /* ---- PDF: אותו טקסט, עם מעבר לעמודים נוספים כשצריך ---- */
 function drawCustomPdf(x0,v,sig,extra){
   let x=x0, y=86, stop=false; const R=A4W-76, L=76, SZ=15, LH=27, BOT=A4H-70;
-  const page=()=>{ if(!extra){ stop=true; return; } const p=pdfCanvas(); extra.push(p.c); x=p.x; y=70; };
+  const page=()=>{ if(!extra){ stop=true; drawOverflow("תוכן הטופס"); return; } const p=pdfCanvas(); extra.push(p.c); x=p.x; y=70; };
   const need=h=>{ if(y+h>BOT) page(); };
-  if(v.title){ wrapLines(x,v.title,R-L,21,true).forEach(l=>{ need(30); if(stop) return; ptext(x,l,A4W/2,y,{bold:true,size:21,align:"center"}); y+=30; }); y+=18; }
+  if(v.title){ x.font=pf(true,21); v.title.split(/\s+/).forEach(wd=>{ if(x.measureText(wd).width>R-L) drawCut("כותרת"); });
+    wrapLines(x,v.title,R-L,21,true).forEach(l=>{ need(30); if(stop) return; ptext(x,l,A4W/2,y,{bold:true,size:21,align:"center"}); y+=30; }); y+=18; }
   const val=k=>k==="date"?v.date:k==="name"?v.name:k==="tz"?v.tz:"";
   // שורה אחת של הטקסט: מילים ושדות, זרימה מימין לשמאל
   function flow(items){
     x.font=pf(false,SZ); const sp=x.measureText(" ").width; let cx=R, rows=[[]];
-    items.forEach(it=>{ let w; if(it.sig) w=130; else if(it.f){ const s=val(it.f); x.font=pf(false,SZ); w=s?x.measureText(s).width+6:110; } else { x.font=pf(false,SZ); w=x.measureText(it.s).width; }
+    items.forEach(it=>{ let w; if(it.sig) w=130; else if(it.f){ const s=val(it.f); x.font=pf(false,SZ); w=s?x.measureText(s).width+6:110;
+        if(w>R-L) drawCut(it.f==="date"?"תאריך":it.f==="name"?"שם":"ת.ז."); }
+      else { x.font=pf(false,SZ); w=x.measureText(it.s).width; if(w>R-L) drawCut("תוכן הטופס"); }
       const g=it.gap?sp:0; if(cx-g-w<L && rows[rows.length-1].length){ rows.push([]); cx=R; } else cx-=g;
       rows[rows.length-1].push({...it,w,x1:cx}); cx-=w; });
     rows.forEach(r=>{ const hasSig=r.some(i=>i.sig&&CUSTOM.imgOf(v,i.sig,sig)); const h=hasSig?LH+24:LH; need(h); if(stop) return; if(hasSig) y+=24;
@@ -1284,16 +1368,19 @@ var OUTW=(function(){
   // טקסט בתוך תא: מקטינים עד שנכנס, ואם לא – שתי שורות
   function cell(x,str,x0,x1,cy,o){
     o=o||{}; str=String(str||""); if(!str) return; const w=x1-x0-6, ax=o.align==="right"?x1-3:(x0+x1)/2, al=o.align||"center";
-    for(let s=o.size||SZ; s>=7; s-=0.25){ x.font=pf(false,s); if(x.measureText(str).width<=w) return ptext(x,str,ax,cy,{size:s,align:al}); }
-    const ls=wrapLines(x,str,w,7.5); const two=[ls[0], fitText(x,ls.slice(1).join(" "),w,7.5)];
+    for(let s=o.size||SZ; s>=7; s-=0.25){ x.font=pf(false,s); if(x.measureText(str).width<=w){ if(o.label&&s<8) drawSmall(o.label); return ptext(x,str,ax,cy,{size:s,align:al}); } }
+    const ls=wrapLines(x,str,w,7.5); const two=[ls[0], fitText(x,ls.slice(1).join(" "),w,7.5,false,o.label)];
+    if(o.label){ x.font=pf(false,7.5); if(x.measureText(two[0]).width>w) drawCut(o.label); }
     two.forEach((l,i)=>ptext(x,l,ax,cy+(i?4.3:-4.3),{size:7.5,align:al}));
   }
   // כמה שורות באזור: מקטינים את הגופן עד שהכול נכנס
   function block(x,str,x0,x1,tops,o){
-    str=String(str||""); if(!str) return; const w=x1-x0, n=tops.length;
+    str=String(str||""); if(!str) return; const w=x1-x0, n=tops.length, label=o&&o.label;
     let s=o&&o.size||SZ, ls;
     for(; s>=6.5; s-=0.25){ ls=wrapLines(x,str,w,s); if(ls.length<=n) break; }
-    if(ls.length>n){ ls=ls.slice(0,n); ls[n-1]=fitText(x,ls[n-1]+" …",w,s); }
+    if(label&&s<8) drawSmall(label);
+    if(ls.length>n){ if(label) drawCut(label); ls=ls.slice(0,n); ls[n-1]=fitText(x,ls[n-1]+" …",w,s,false,label); }
+    else if(label){ x.font=pf(false,s); if(ls.some(l=>x.measureText(l).width>w)) drawCut(label); }
     ls.forEach((l,i)=>ptext(x,l,x1,tops[i],{size:s}));
   }
   function mark(x,cx,cy,h){ x.save(); x.lineWidth=1.1; x.lineCap="round"; const m=h/2-1.6;
@@ -1304,28 +1391,28 @@ var OUTW=(function(){
     const TYPE={"אישור חדש":[502.3,128.3],"חידוש אישור קודם זהה":[423.8,128.8],"אישור לעבודת חוץ נוספת בתקופה מקבילה":[292.3,129.1]};
     if(TYPE[v.type]) mark(x,...TYPE[v.type],13);
     // 1. פרטי העובד
-    cell(x,v.last,426.8,513.8,205.5); cell(x,v.first,331.8,426.8,205.5); cell(x,v.start,88.8,202.3,205.5);
+    cell(x,v.last,426.8,513.8,205.5,{label:"שם משפחה"}); cell(x,v.first,331.8,426.8,205.5,{label:"שם פרטי"}); cell(x,v.start,88.8,202.3,205.5,{label:"תחילת עבודה בעירייה"});
     const E=[202.3,216.3,230.3,245.3,259.3,273.8,287.8,302.8,316.8,331.8];
     if(v.tz){ const t=v.tz.length<9?v.tz.padStart(9,"0"):v.tz.slice(0,9); x.save(); x.direction="ltr";
       t.split("").forEach((ch,i)=>ptext(x,ch,(E[i]+E[i+1])/2,205.5,{size:11,align:"center"})); x.restore(); }
-    cell(x,v.unit,426.8,513.8,251.3); cell(x,v.role,331.8,426.8,251.3); cell(x,v.rank,230.8,331.8,251.3); cell(x,v.grade,161.8,230.8,251.3);
+    cell(x,v.unit,426.8,513.8,251.3,{label:"היחידה"}); cell(x,v.role,331.8,426.8,251.3,{label:"תפקיד"}); cell(x,v.rank,230.8,331.8,251.3,{label:"דרוג"}); cell(x,v.grade,161.8,230.8,251.3,{label:"דרגה"});
     const ST={"קבוע":[131.5,243.3],"ארעי":[97,242.8],"זמני":[131.5,259.1],"חוזה":[97,258.6]};
     if(ST[v.status]) mark(x,...ST[v.status],8);
-    cell(x,v.days,426.8,513.8,297); cell(x,v.hours,331.8,426.8,297); cell(x,v.scope,230.8,331.8,297); cell(x,v.phone,88.8,161.8,297);
+    cell(x,v.days,426.8,513.8,297,{label:"ימי עבודה קבועים"}); cell(x,v.hours,331.8,426.8,297,{label:"שעות עבודה קבועות"}); cell(x,v.scope,230.8,331.8,297,{label:"משרה מלאה/חלקית"}); cell(x,v.phone,88.8,161.8,297,{label:"טלפון"});
     // 2. עבודת החוץ
-    cell(x,v.employer,301.3,513.8,358.5); cell(x,v.place,88.8,301.3,358.5);
-    block(x,v.content,93,509,[396,406,416]);
+    cell(x,v.employer,301.3,513.8,358.5,{label:"שם המעסיק בעבודת החוץ"}); cell(x,v.place,88.8,301.3,358.5,{label:"מקום עבודת החוץ"});
+    block(x,v.content,93,509,[396,406,416],{label:"פירוט תוכן עבודת החוץ"});
     // ערך על קו, משמאל לתווית: מקטינים עד שנכנס עד גבול התא
-    const ln=(s,xr,y,w)=>{ if(!s) return; let z=8.5; for(; z>6.5; z-=0.25){ x.font=pf(false,z); if(x.measureText(s).width<=w) break; } ptext(x,fitText(x,s,w,z),xr,y,{size:z}); };
-    ln(v.from,476,474,47); ln(v.to,466,493,38);
-    ln(v.wdays,388,474,64); ln(v.whours,387,493,63);
-    cell(x,v.weekly,206.8,320.8,486,{size:11});
-    if(v.payType==="חודשי"){ mark(x,182.8,465.8,8); if(v.pay) ptext(x,fitText(x,v.pay,40,9),175,465,{size:9}); }
-    if(v.payType==="אחר"){ mark(x,182.8,479.3,8); if(v.payOther) block(x,v.payOther,92,186,[499,508],{size:8}); }
+    const ln=(s,xr,y,w,label)=>{ if(!s) return; let z=8.5; for(; z>6.5; z-=0.25){ x.font=pf(false,z); if(x.measureText(s).width<=w) break; } ptext(x,fitText(x,s,w,z,false,label),xr,y,{size:z}); };
+    ln(v.from,476,474,47,"תקופת עבודת החוץ: מתאריך"); ln(v.to,466,493,38,"תקופת עבודת החוץ: עד לתאריך");
+    ln(v.wdays,388,474,64,"זמני ביצוע: בימים"); ln(v.whours,387,493,63,"זמני ביצוע: בשעות");
+    cell(x,v.weekly,206.8,320.8,486,{size:11,label:"מס' שעות עבודת החוץ בשבוע"});
+    if(v.payType==="חודשי"){ mark(x,182.8,465.8,8); if(v.pay) ptext(x,fitText(x,v.pay,40,9,false,"סכום לחודש"),175,465,{size:9}); }
+    if(v.payType==="אחר"){ mark(x,182.8,479.3,8); if(v.payOther) block(x,v.payOther,92,186,[499,508],{size:8,label:"חישוב אחר"}); }
     // 3. נימוקים
-    block(x,v.reasons,90,510,[548,571]);
+    block(x,v.reasons,90,510,[548,571],{label:"נימוקי הבקשה"});
     // תאריך וחתימה
-    ptext(x,v.sigDate,487.5,797,{size:10,align:"center"});
+    if(ptext(x,v.sigDate,487.5,797,{size:10,align:"center"})>90) drawCut("תאריך החתימה");
     if(sig){ try{ const h=27, w=Math.min(80,h*sig.width/sig.height); x.drawImage(sig,150-w/2,802-h,w,h); }catch(e){} }
   }
   async function sigImg(){ const s=store.get("att_sig"); return s?await loadImg(s).catch(()=>null):null; }
@@ -1343,16 +1430,24 @@ var OUTW=(function(){
     pg.drawImage(png,{x:0,y:0,width,height});
     return new Blob([await doc.save()],{type:"application/pdf"});
   }
-  // תצוגה מקדימה: העמוד הראשון של המקור עם הערכים
-  async function pageCanvas(v){
-    await lib(PDFJS_URL); pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_W;
-    const pdf=await pdfjsLib.getDocument({data:await bytes()}).promise, pg=await pdf.getPage(1), S=2.2, vp=pg.getViewport({scale:S});
+  // תצוגה מקדימה: עמוד של המקור, ועל הראשון גם הערכים
+  async function renderPage(pdf,n,v){
+    const pg=await pdf.getPage(n), S=2.2, vp=pg.getViewport({scale:S});
     const c=document.createElement("canvas"); c.width=Math.round(vp.width); c.height=Math.round(vp.height);
     const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height);
     await pg.render({canvasContext:x,viewport:vp}).promise;
-    x.drawImage(await layer(v,S),0,0); return c;
+    if(n===1) x.drawImage(await layer(v,S),0,0);
+    return c;
   }
-  return { build, pageCanvas };
+  async function openSrc(){
+    await lib(PDFJS_URL); pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_W;
+    return pdfjsLib.getDocument({data:await bytes()}).promise;
+  }
+  async function pageCanvas(v){ return renderPage(await openSrc(),1,v); }
+  async function pageCanvases(v){ const pdf=await openSrc(), out=[];
+    for(let n=1;n<=pdf.numPages;n++) out.push(await renderPage(pdf,n,v));
+    return out; }
+  return { build, pageCanvas, pageCanvases, measure:async v=>{ await layer(v,1); } };
 })();
 /* ---- הצהרה על היעדרות לצורך מתן סיוע אישי לאדם עם מוגבלות (טופס א-1) ---- */
 const ABS_REL_FB = "הורה (או אפוטרופוס, או הורה במשפחת אומנה – יש לבחור את ההגדרה הרלוונטית)";
@@ -1392,7 +1487,8 @@ function drawAbsencePdf(x,d,sig){
     x.font=pf(false,SZ); const sp=x.measureText(" ").width; let cx=R;
     items.forEach(it=>{
       let w;
-      if(it.sig) w=150; else if(it.val){ x.font=pf(true,SZ); w=it.v?x.measureText(it.v).width+8:(it.w||110); }
+      if(it.sig) w=150; else if(it.val){ x.font=pf(true,SZ); w=it.v?x.measureText(it.v).width+8:(it.w||110);
+        if(it.v&&w>R-L) drawCut(it.label||"הצהרה על היעדרות"); }
       else { x.font=pf(false,SZ); w=x.measureText(it.s).width; }
       const g=it.gap?sp:0;
       if(cx-g-w<L && cx<R){ cx=R; y+=LH; } else cx-=g;
@@ -1407,16 +1503,16 @@ function drawAbsencePdf(x,d,sig){
     });
     y+=LH;
   };
-  const V=(k,w)=>({v:v[k]||"",w});
-  flow(['אני הח"מ ',V("name",150),", מס' זהות ",V("tz",120),", ",{v:v.rel||ABS_REL_FB},
-    " של אדם עם מוגבלות הנזקק לסיוע אישי בשל מוגבלותו, מודיע בזה כי נעדרתי מעבודתי ביום ",V("date",110)]);
-  flow(["משעה: ",V("from",70)," עד שעה: ",V("to",70)," לפי סעיפים 1ב או 1ג לחוק, לשם מתן סיוע אישי, שמחייב היעדרות, לאותו אדם."]);
-  flow(["פרטי האדם עם מוגבלות: שם ושם משפחה ",V("cName",170),", מס' זהות ",V("cTz",120),","]);
-  flow(["תאריך לידה ",V("cBirth",110),"."]);
+  const V=(k,w,label)=>({v:v[k]||"",w,label});
+  flow(['אני הח"מ ',V("name",150,"שם"),", מס' זהות ",V("tz",120,"מס' זהות"),", ",{v:v.rel||ABS_REL_FB,label:"קרבה"},
+    " של אדם עם מוגבלות הנזקק לסיוע אישי בשל מוגבלותו, מודיע בזה כי נעדרתי מעבודתי ביום ",V("date",110,"תאריך ההיעדרות")]);
+  flow(["משעה: ",V("from",70,"שעת התחלה")," עד שעה: ",V("to",70,"שעת סיום")," לפי סעיפים 1ב או 1ג לחוק, לשם מתן סיוע אישי, שמחייב היעדרות, לאותו אדם."]);
+  flow(["פרטי האדם עם מוגבלות: שם ושם משפחה ",V("cName",170,"שם האדם עם המוגבלות"),", מס' זהות ",V("cTz",120,"מס' זהות של האדם עם המוגבלות"),","]);
+  flow(["תאריך לידה ",V("cBirth",110,"תאריך לידה"),"."]);
   y+=18;
-  flow(["תאריך ",V("sigDate",110),", שם העובד ",V("name",170),", חתימה ",{sig:true},"."]);
+  flow(["תאריך ",V("sigDate",110,"תאריך החתימה"),", שם העובד ",V("name",170,"שם"),", חתימה ",{sig:true},"."]);
   const note="(מצורף אישור של רופא בדבר הזדקקות של אדם עם מוגבלות לסיוע אישי [פעם בשנה למוגבלות זמנית או פעם אחת בלבד לקבועה] וכן מצורף אישור הגורם המטפל המעיד על יום ושעה שבו ניתן הטיפול [ככל שהסיוע האישי נדרש לצורך לווי, סיוע או השגחה בקשר לטיפול רפואי או פרה רפואי]).";
-  wrapLines(x,note,R-L,16).forEach(l=>{ ptext(x,l,R,y,{size:16}); y+=LH; });
+  wrapLines(x,note,R-L,16).forEach(l=>{ if(y>A4H-30) drawOverflow("הצהרה על היעדרות"); ptext(x,l,R,y,{size:16}); y+=LH; });
 }
 /* ---- עמוד שני קבוע להצהרה: אישור על מוגבלות ----
    המסמך נשמר אצל המשתמש בלבד (במכשיר ובענן הפרטי שלו), לא בקוד האפליקציה. */

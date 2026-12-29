@@ -43,7 +43,9 @@ input:focus,textarea:focus{outline:none;border-color:var(--focus)}
 .pad{position:relative;border:1.5px dashed var(--rule);border-radius:14px;background:#fff;touch-action:none;height:170px}
 .pad canvas{width:100%;height:100%;display:block;border-radius:14px}
 .pad .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9AA3B5;pointer-events:none;font-size:15px}
-.padbar{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:14px;color:var(--soft)}
+.padbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;font-size:14px;color:var(--soft)}
+.pad.saved{border:2px solid var(--amber);border-style:solid}
+#padNote.saved-note{color:var(--amber);font-weight:800;background:color-mix(in srgb,var(--amber) 12%,var(--card));border:1.5px solid var(--amber);border-radius:10px;padding:8px 10px}
 button.primary{width:100%;margin-top:18px;border:none;border-radius:16px;padding:16px;font:inherit;font-size:19px;font-weight:800;color:#fff;background:var(--btn);cursor:pointer}
 button.primary:disabled{opacity:.6}
 .err{color:var(--stamp);font-weight:700;margin-top:10px;min-height:1.2em}
@@ -146,7 +148,9 @@ function setupPad(){
   ctx.lineWidth = 2.6; ctx.lineCap = ctx.lineJoin = "round"; ctx.strokeStyle = "#0b1d4d";
   saved = store.get("sg_sig");
   if(saved){ const im = new Image(); im.onload = () => { const h = r.height - 30, w = Math.min(r.width - 30, h * im.width / im.height); ctx.drawImage(im, (r.width - w) / 2, (r.height - h) / 2, w, h); };
-    im.src = saved; drawn = true; $("#ph").classList.add("hide"); $("#padNote").textContent = "החתימה השמורה שלך"; }
+    im.src = saved; drawn = true; $("#ph").classList.add("hide"); $("#pad").classList.add("saved");
+    $("#padNote").className = "saved-note";
+    $("#padNote").textContent = "⚠️ זו חתימה שמורה במכשיר הזה. אם זו לא החתימה שלך – לחצו \"ניקוי החתימה\" וחתמו מחדש."; }
   let last = null;
   const pt = ev => { const b = cv.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
   cv.addEventListener("pointerdown", ev => { if(saved){ clearPad(); } cv.setPointerCapture(ev.pointerId); last = pt(ev); ctx.beginPath(); ctx.arc(last[0], last[1], 1.2, 0, 7); ctx.fill(); drawn = true; $("#ph").classList.add("hide"); });
@@ -154,7 +158,8 @@ function setupPad(){
   ["pointerup","pointercancel","pointerleave"].forEach(t => cv.addEventListener(t, () => { last = null; }));
 }
 function clearPad(){ const cv = $("#cv"); ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); ctx.restore();
-  drawn = false; saved = null; $("#ph").classList.remove("hide"); $("#padNote").textContent = ""; }
+  drawn = false; saved = null; $("#ph").classList.remove("hide"); $("#pad").classList.remove("saved");
+  $("#padNote").className = ""; $("#padNote").textContent = ""; }
 $("#clear").onclick = clearPad;
 function sigPng(){   // חותכים את השוליים הריקים ומקטינים
   const cv = $("#cv"), w = cv.width, h = cv.height, d = cv.getContext("2d").getImageData(0, 0, w, h).data;
@@ -173,12 +178,29 @@ $("#send").onclick = async () => {
   const dec = (document.querySelector('input[name="dec"]:checked') || {}).value;
   if(!dec) return err("יש לבחור: מאשר/ת או לא מאשר/ת.");
   if(dec === "rejected" && !$("#reason").value.trim()) return err("יש לכתוב את הסיבה.");
+  if($("#ent").checked){
+    const days = parseFloat($("#entDays").value);
+    if(!(days > 0)){ $("#entDays").focus(); return err("סומנה זכאות – יש לכתוב מספר חיובי של ימי חופשה."); }
+    if(!$("#entUntil").value){ $("#entUntil").focus(); return err("סומנה זכאות – יש לבחור תאריך עד מתי."); }
+  }
   if(!$("#name").value.trim()) return err("יש לכתוב שם.");
   if(!drawn) return err("יש לחתום במשטח החתימה.");
   const sig = sigPng(); if(!sig) return err("יש לחתום במשטח החתימה.");
+  // אישור סופי לפני שליחה בלתי־הפיכה, עם הסיכום המדויק שיישלח (כולל תאריך ריק שיוחלף להיום)
+  const dateVal = $("#date").value, sendDate = dateVal || iso(new Date());
+  const lines = ["שליחה סופית – אחריה אי אפשר לבטל או לתקן.", "",
+    "החלטה: " + (dec === "approved" ? "מאשר/ת את הבקשה" : "לא מאשר/ת"),
+    "שם: " + $("#name").value.trim(),
+    "תאריך: " + dmy(sendDate) + (dateVal ? "" : " (שדה התאריך ריק – יישלח התאריך של היום)")];
+  if($("#ent").checked) lines.push(`זכאות: ${$("#entDays").value} ימי חופשה עד ${dmy($("#entUntil").value)}`);
+  if(dec === "rejected") lines.push("סיבה: " + $("#reason").value.trim());
+  lines.push("", "לשלוח?");
+  if(!window.askConfirm) return err("הדף לא נטען במלואו. רעננו ונסו שוב.");
+  const ask = (m, o) => askConfirm(m, o);
+  if(!(await ask(lines.join("\n"), { ok: "כן, לשלוח", cancel: "חזרה לבדיקה", danger: dec === "rejected" }))) return;
   err(""); const b = $("#send"); b.disabled = true; b.textContent = "שולח…";
   const result = { decision: dec, reason: $("#reason").value.trim(), ent: $("#ent").checked, entDays: $("#entDays").value, entUntil: $("#entUntil").value,
-    note: $("#note").value.trim(), name: $("#name").value.trim(), date: $("#date").value || iso(new Date()), sig };
+    note: $("#note").value.trim(), name: $("#name").value.trim(), date: sendDate, sig };
   try{
     const { data, error } = await sb.rpc("sign_submit", { p_token: token, p_status: dec, p_result: result });
     if(error) throw error;
