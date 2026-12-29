@@ -1,7 +1,5 @@
 /* ================= חתימה על מסמך (PDF או תמונה) ================= */
 (function(){
-const PDFJS = "lib/pdf.min.js";
-const PDFJS_WORKER = "lib/pdf.worker.min.js";
 const PDFLIB = "lib/pdf-lib.min.js";
 const DS = { kind: null, bytes: null, pages: [], items: [], fields: [], sel: null, cur: null, tapMode: false, file: null, padSig: null, docs: [] };
 const e = s => esc(s == null ? "" : s);
@@ -20,7 +18,7 @@ $("#dsFile").onchange = async ev => {
     const isPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
     DS.items = []; DS.fields = []; DS.cur = null; DS.sel = null; DS.file = null; DS.pages = []; DS.lastPage = null;
     if(isPdf){
-      await loadScript(PDFJS); pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+      await ensurePdfjs();
       DS.kind = "pdf"; DS.bytes = new Uint8Array(await f.arrayBuffer());
       const pdf = await pdfjsLib.getDocument({ data: DS.bytes.slice() }).promise;
       for(let i = 1; i <= pdf.numPages; i++){

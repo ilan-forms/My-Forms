@@ -4996,8 +4996,7 @@ var STU=(function(){
     "Mzc3OA0KJSVFT0Y=";
   const TPL={ n8:{ file:"stu_n8.pdf", base:"נספח_8_המלצת_פסיכולוג" }, n612:{ b64:N612_B64, base:"נספח_6.12_שינוי_אפיון" } };
   const PDFLIB_URL="lib/pdf-lib.min.js";
-  const PDFJS_URL="lib/pdf.min.js", PDFJS_W="lib/pdf.worker.min.js";
-  const libs={}; const lib=src=>libs[src]=libs[src]||new Promise((res,rej)=>{ if(src===PDFLIB_URL&&window.PDFLib) return res(); if(src===PDFJS_URL&&window.pdfjsLib) return res();
+  const libs={}; const lib=src=>libs[src]=libs[src]||new Promise((res,rej)=>{ if(src===PDFLIB_URL&&window.PDFLib) return res();
     const s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=()=>{ delete libs[src]; rej(new Error("טעינת ספריית ה-PDF נכשלה. בדוק את החיבור לאינטרנט.")); }; document.head.appendChild(s); });
   const srcB={};
   async function bytes(k){ if(!srcB[k]){ if(TPL[k].b64){ const bin=atob(TPL[k].b64); const a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); srcB[k]=a; } else { const r=await fetch(TPL[k].file).catch(()=>null); if(!r||!r.ok) throw new Error("לא הצלחתי לטעון את הטופס המקורי. בדוק את החיבור לאינטרנט."); srcB[k]=new Uint8Array(await r.arrayBuffer()); } } return srcB[k].slice(); }
@@ -5131,8 +5130,8 @@ var STU=(function(){
   }
   /* נפילה: כל עמוד כתמונה חדה בקנה־מידה 4 (במקום 2.6 קודם) ומזה PDF חדש */
   async function buildRaster(k,d){
-    await lib(PDFJS_URL); pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_W;
-    const pdf=await pdfjsLib.getDocument({data:await bytes(k)}).promise, out=[]; let iss=null;
+    await ensurePdfjs();
+    const task=pdfjsLib.getDocument({data:await bytes(k)}), pdf=await task.promise, out=[]; let iss=null;
     for(let n=1;n<=pdf.numPages;n++){
       const pg=await pdf.getPage(n), vp0=pg.getViewport({scale:1}), S=4, vp=pg.getViewport({scale:S});
       const c=document.createElement("canvas"); c.width=Math.round(vp.width); c.height=Math.round(vp.height);
@@ -5141,7 +5140,7 @@ var STU=(function(){
       if(n===1){ const l=await layer(k,d,S,vp0.width,vp0.height,true); iss=l._issues; x.drawImage(l,0,0); l.width=l.height=0; }
       out.push(c);
     }
-    pdf.destroy(); const blob=canvasToPdf(out); out.forEach(c=>c.width=c.height=0);   // לא משאירים את התמונות בזיכרון
+    task.destroy(); const blob=canvasToPdf(out); out.forEach(c=>c.width=c.height=0);   // לא משאירים את התמונות בזיכרון
     return { blob, issues:iss, mode:"raster" };
   }
   async function build(k,d){
@@ -5149,12 +5148,12 @@ var STU=(function(){
     catch(e){ const r=await buildRaster(k,d); r.fellBack=true; return r; }
   }
   async function preview(k,d){
-    await lib(PDFJS_URL); pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_W;
-    const pdf=await pdfjsLib.getDocument({data:await bytes(k)}).promise, pg=await pdf.getPage(1), vp0=pg.getViewport({scale:1}), S=2, vp=pg.getViewport({scale:S});
+    await ensurePdfjs();
+    const task=pdfjsLib.getDocument({data:await bytes(k)}), pdf=await task.promise, pg=await pdf.getPage(1), vp0=pg.getViewport({scale:1}), S=2, vp=pg.getViewport({scale:S});
     const c=document.createElement("canvas"); c.width=Math.round(vp.width); c.height=Math.round(vp.height);
     const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height);
     await pg.render({canvasContext:x,viewport:vp}).promise;
-    const l=await layer(k,d,S,vp0.width,vp0.height,true); x.drawImage(l,0,0); c._fit=l._fit; c._issues=l._issues; pdf.destroy(); return c;
+    const l=await layer(k,d,S,vp0.width,vp0.height,true); x.drawImage(l,0,0); c._fit=l._fit; c._issues=l._issues; task.destroy(); return c;
   }
 
   /* ---------- פעולות ---------- */

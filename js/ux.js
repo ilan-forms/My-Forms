@@ -321,8 +321,7 @@ var PRE = (function(){
   document.body.appendChild(dlg);
   let current = null;
   async function loadPdfJs(){
-    if(!window.pdfjsLib) await new Promise((r, j) => { const sc = document.createElement("script"); sc.src = "lib/pdf.min.js"; sc.onload = r; sc.onerror = j; document.head.appendChild(sc); });
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "lib/pdf.worker.min.js";
+    await ensurePdfjs();
   }
   dlg.querySelector("#prePrevBox").addEventListener("toggle", async e => {
     if(!e.target.open || !current || current.done || !current.previewBlob) return; current.done = true;

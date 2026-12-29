@@ -1,8 +1,8 @@
 /* Service Worker – הטפסים שלי PWA (כולל עבודה בלי אינטרנט) */
 // מטמון מפוצל: קוד (מתעדכן לפי תוכן, tools/sw-version.mjs) וספריות/PDF (קבוע).
 // עדכון קוד קטן מוריד רק את הקוד, לא שוב כ־10MB של ספריות.
-const CACHE = "mmale-tfasim-b7a54bf5de";
-const LIB_CACHE = "mmale-tfasim-lib-v1";
+const CACHE = "mmale-tfasim-14fec15c1a";
+const LIB_CACHE = "mmale-tfasim-lib-v2";
 const PRECACHE = [
   "./index.html",
   "./index.handlers.js",
@@ -64,8 +64,13 @@ const LIBS = [
   "./lib/xlsx.full.min.js",
   "./lib/xlsx-style.min.js",
   "./lib/jspdf.umd.min.js",
-  "./lib/pdf.min.js",
-  "./lib/pdf.worker.min.js",
+  "./lib/pdf.min.mjs",
+  "./lib/pdf.worker.min.mjs",
+  "./lib/wasm/jbig2.wasm",
+  "./lib/wasm/openjpeg.wasm",
+  "./lib/wasm/qcms_bg.wasm",
+  "./lib/wasm/jbig2_nowasm_fallback.js",
+  "./lib/wasm/openjpeg_nowasm_fallback.js",
   "./lib/pdf-lib.min.js",
   "./lib/hebcal.min.js",
   "./lib/docx.umd.js",
@@ -96,7 +101,7 @@ self.addEventListener("activate", (e) => {
 });
 
 const isTestFile = (url) => /test/i.test(url.pathname);   // קבצי גרסת בדיקה לא נשמרים במטמון
-const isLib = (url) => /\/(lib\/[^/]+|[^/]+\.pdf)$/.test(url.pathname);
+const isLib = (url) => /\/(lib\/.+|[^/]+\.pdf)$/.test(url.pathname);
 const put = (req, res) => { const url = new URL(req.url); if (res && (res.ok || res.type === "opaque") && !isTestFile(url)) { const c = res.clone(); caches.open(isLib(url) ? LIB_CACHE : CACHE).then((x) => x.put(req, c)); } return res; };
 // מפתח שמירה לדף: רק שורש האפליקציה נשמר כ-index.html הראשי; תיקיות אחרות (consent/) נשמרות בנפרד
 const ROOT = new URL("./", self.location).pathname;

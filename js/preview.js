@@ -28,9 +28,7 @@
   dlg.addEventListener("click",e=>{ if(e.target===dlg) dlg.close(); });
 
   async function loadPdfJs(){
-    if(!window.pdfjsLib) await new Promise((res,rej)=>{ const sc=document.createElement("script");
-      sc.src="lib/pdf.min.js"; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); });
-    pdfjsLib.GlobalWorkerOptions.workerSrc="lib/pdf.worker.min.js";
+    await ensurePdfjs();
   }
   async function pdfPages(blob){   // כל עמודי ה-PDF כקנבסים
     await loadPdfJs();

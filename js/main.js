@@ -16,6 +16,15 @@ const store = {
 const _lazy={};
 function loadScriptOnce(src){ if(!_lazy[src]) _lazy[src]=new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=()=>{ delete _lazy[src]; rej(new Error("טעינת "+src+" נכשלה")); }; document.head.appendChild(s); }); return _lazy[src]; }
 window.ensureXlsx=()=>window.XLSX?Promise.resolve():loadScriptOnce("lib/xlsx.full.min.js");
+/* pdf.js 6 הוא ESM בלבד: טוענים כמודול ומחשפים כ-pdfjsLib כמו קודם, עם worker ו-WASM מקומיים */
+window.ensurePdfjs=()=>{ if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if(!_lazy.pdfjs) _lazy.pdfjs=(async()=>{ const base=new URL("lib/",document.baseURI).href;
+    const m=await import(base+"pdf.min.mjs");
+    m.GlobalWorkerOptions.workerSrc=base+"pdf.worker.min.mjs";
+    const gd=m.getDocument.bind(m);
+    window.pdfjsLib={...m,getDocument:src=>gd({wasmUrl:base+"wasm/",...(typeof src==="object"?src:{url:src})})};
+    return window.pdfjsLib; })().catch(e=>{ delete _lazy.pdfjs; throw e; });
+  return _lazy.pdfjs; };
 window.ensureJSZip=()=>window.JSZip?Promise.resolve():loadScriptOnce("lib/jszip.min.js");
 window.ensureStudents=()=>window.STU?Promise.resolve():loadScriptOnce("js/students.js");
 window.ensureTemplates=async()=>{ if(typeof MAANAK_B64!=="undefined") return; await loadScriptOnce("js/templates.js"); if(typeof MAANAK_B64==="undefined"){ delete _lazy["js/templates.js"]; await loadScriptOnce("js/templates.js?v=2"); } if(typeof MAANAK_B64==="undefined") throw new Error("טעינת התבניות נכשלה. סגור ופתח את האפליקציה."); };
@@ -1459,7 +1468,6 @@ FORMS.outside.build=d=>OUTW.build(d.vals);
 var OUTW=(function(){
   const PW=600.949, PH=847.559;
   const PDFLIB_URL="lib/pdf-lib.min.js";
-  const PDFJS_URL="lib/pdf.min.js", PDFJS_W="lib/pdf.worker.min.js";
   const libs={}; const lib=src=>libs[src]=libs[src]||new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=()=>{ delete libs[src]; rej(new Error("טעינת ספריית ה-PDF נכשלה. בדוק את החיבור לאינטרנט.")); }; document.head.appendChild(s); });
   let src=null;
   async function bytes(){
@@ -1544,7 +1552,7 @@ var OUTW=(function(){
     return c;
   }
   async function openSrc(){
-    await lib(PDFJS_URL); pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_W;
+    await ensurePdfjs();
     return pdfjsLib.getDocument({data:await bytes()}).promise;
   }
   async function pageCanvas(v){ return renderPage(await openSrc(),1,v); }
@@ -1623,15 +1631,13 @@ function drawAbsencePdf(x,d,sig){
 var ABATT = (function(){
   const cu=()=>{ try{ return cloud.user; }catch(e){ return null; } };   // cloud מוגדר בהמשך הקובץ
   const KEY="ab_attach", CPATH="absence_attach/page2.json";
-  const PDFJS="lib/pdf.min.js", PDFJS_W="lib/pdf.worker.min.js";
   let cur=null; try{ cur=JSON.parse(localStorage.getItem(KEY)||"null"); }catch(e){}
   const saveLocal=()=>{ try{ cur?localStorage.setItem(KEY,JSON.stringify(cur)):localStorage.removeItem(KEY); }catch(e){} };
-  const lib=()=>window.pdfjsLib?Promise.resolve():new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=PDFJS; s.onload=res; s.onerror=()=>rej(new Error("טעינת קורא ה-PDF נכשלה. בדוק את החיבור לאינטרנט.")); document.head.appendChild(s); });
   // הופכים את הקובץ (PDF – העמוד הראשון, או תמונה) לתמונת JPEG בגודל עמוד
   async function toJpeg(file){
     let src;
     if(/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)){
-      await lib(); pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_W;
+      await ensurePdfjs();
       const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise, pg=await pdf.getPage(1);
       const vp0=pg.getViewport({scale:1}), vp=pg.getViewport({scale:1600/Math.max(vp0.width,vp0.height)});
       src=document.createElement("canvas"); src.width=Math.round(vp.width); src.height=Math.round(vp.height);
