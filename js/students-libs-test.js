@@ -5131,7 +5131,7 @@ var STU=(function(){
   /* נפילה: כל עמוד כתמונה חדה בקנה־מידה 4 (במקום 2.6 קודם) ומזה PDF חדש */
   async function buildRaster(k,d){
     await ensurePdfjs();
-    const pdf=await pdfjsLib.getDocument({data:await bytes(k)}).promise, out=[]; let iss=null;
+    const task=pdfjsLib.getDocument({data:await bytes(k)}), pdf=await task.promise, out=[]; let iss=null;
     for(let n=1;n<=pdf.numPages;n++){
       const pg=await pdf.getPage(n), vp0=pg.getViewport({scale:1}), S=4, vp=pg.getViewport({scale:S});
       const c=document.createElement("canvas"); c.width=Math.round(vp.width); c.height=Math.round(vp.height);
@@ -5140,7 +5140,7 @@ var STU=(function(){
       if(n===1){ const l=await layer(k,d,S,vp0.width,vp0.height,true); iss=l._issues; x.drawImage(l,0,0); l.width=l.height=0; }
       out.push(c);
     }
-    pdf.destroy(); const blob=canvasToPdf(out); out.forEach(c=>c.width=c.height=0);   // לא משאירים את התמונות בזיכרון
+    task.destroy(); const blob=canvasToPdf(out); out.forEach(c=>c.width=c.height=0);   // לא משאירים את התמונות בזיכרון
     return { blob, issues:iss, mode:"raster" };
   }
   async function build(k,d){
@@ -5149,11 +5149,11 @@ var STU=(function(){
   }
   async function preview(k,d){
     await ensurePdfjs();
-    const pdf=await pdfjsLib.getDocument({data:await bytes(k)}).promise, pg=await pdf.getPage(1), vp0=pg.getViewport({scale:1}), S=2, vp=pg.getViewport({scale:S});
+    const task=pdfjsLib.getDocument({data:await bytes(k)}), pdf=await task.promise, pg=await pdf.getPage(1), vp0=pg.getViewport({scale:1}), S=2, vp=pg.getViewport({scale:S});
     const c=document.createElement("canvas"); c.width=Math.round(vp.width); c.height=Math.round(vp.height);
     const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height);
     await pg.render({canvasContext:x,viewport:vp}).promise;
-    const l=await layer(k,d,S,vp0.width,vp0.height,true); x.drawImage(l,0,0); c._fit=l._fit; c._issues=l._issues; pdf.destroy(); return c;
+    const l=await layer(k,d,S,vp0.width,vp0.height,true); x.drawImage(l,0,0); c._fit=l._fit; c._issues=l._issues; task.destroy(); return c;
   }
 
   /* ---------- פעולות ---------- */
