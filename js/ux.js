@@ -12,21 +12,22 @@ var DASHC = (function(){
     acctCard: () => { const e = (document.querySelector("#acctEmail") || {}).textContent || "", st = (document.querySelector("#syncState") || {}).textContent || ""; return [e, st].filter(Boolean).join(" · "); },
     secCard: () => { try{ const c = JSON.parse(localStorage.getItem("sec_lock") || "null"); const bio = c && c.bio && !(window.SECV && SECV.active && !SECV.bioKind); return c ? (bio ? "🔒 נעילה בקוד + 👆 אצבע" : "🔒 נעילה בקוד") : "ללא נעילה"; }catch(_){ return ""; } } };
   function set(sec, open, save){
-    sec.classList.toggle("closed", !open); const h = sec.querySelector(":scope>h2"); if(h) h.setAttribute("aria-expanded", open ? "true" : "false");
+    sec.classList.toggle("closed", !open); const b = sec.querySelector(":scope>h2 .dset-btn"); if(b) b.setAttribute("aria-expanded", open ? "true" : "false");
     if(save){ const a = get().filter(x => x !== sec.id); if(open) a.push(sec.id); localStorage.setItem(KEY, JSON.stringify(a)); }
     sums();
   }
   function sums(){
     const a = document.querySelector("#acct"), off = !a || a.hidden; ["#acctCard", "#catAcct"].forEach(q => { const el = document.querySelector(q); if(el) el.classList.toggle("acct-off", off); });
-    document.querySelectorAll(".dash-set").forEach(sec => { const h = sec.querySelector(":scope>h2"); if(!h) return;
+    document.querySelectorAll(".dash-set").forEach(sec => { const h = sec.querySelector(":scope>h2 .dset-btn") || sec.querySelector(":scope>h2"); if(!h) return;
     let sp = h.querySelector(".dset-sum"); if(!sp){ sp = document.createElement("span"); sp.className = "dset-sum"; h.appendChild(sp); }
     try{ sp.textContent = SUM[sec.id] ? SUM[sec.id]() : ""; }catch(_){} }); }
   const open0 = get();
   document.querySelectorAll(".dash-set").forEach(sec => {
     const h = sec.querySelector(":scope>h2"); if(!h) return;
-    h.setAttribute("role", "button"); h.tabIndex = 0;
-    const tog = () => set(sec, sec.classList.contains("closed"), true);
-    h.addEventListener("click", tog); h.addEventListener("keydown", e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); tog(); } });
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "dset-btn";
+    while(h.firstChild) btn.appendChild(h.firstChild);
+    h.appendChild(btn);
+    btn.addEventListener("click", () => set(sec, sec.classList.contains("closed"), true));
     let open = open0.includes(sec.id);
     if(sec.id === "s1" && !(store.get("att_name") && store.get("att_sig"))) open = true;      // חסרים פרטים – פתוח
     if(sec.id === "myForms" && document.body.classList.contains("mf-empty")) open = true;    // עוד לא נבחרו טפסים – פתוח
@@ -233,9 +234,8 @@ var NAV = (function(){
     const f = favs();
     document.querySelectorAll("#formsList .form-card-btn[data-open]").forEach(b => {
       let s = b.querySelector(".fav-star");
-      if(!s){ s = document.createElement("span"); s.className = "fav-star"; s.setAttribute("role", "button"); s.tabIndex = 0; b.appendChild(s);
-        const tog = ev => { ev.stopPropagation(); ev.preventDefault(); const a = favs(), k = b.dataset.open, i = a.indexOf(k); if(i >= 0) a.splice(i, 1); else a.push(k); setFavs(a); refresh(); };
-        s.addEventListener("click", tog); s.addEventListener("keydown", ev => { if(ev.key === "Enter" || ev.key === " ") tog(ev); }); }
+      if(!s){ s = document.createElement("button"); s.type = "button"; s.className = "fav-star"; b.appendChild(s);
+        s.addEventListener("click", ev => { ev.stopPropagation(); ev.preventDefault(); const a = favs(), k = b.dataset.open, i = a.indexOf(k); if(i >= 0) a.splice(i, 1); else a.push(k); setFavs(a); refresh(); }); }
       const on = f.includes(b.dataset.open); s.textContent = on ? "★" : "☆"; s.classList.toggle("on", on);
       s.setAttribute("aria-label", (on ? "הסרה מהמועדפים: " : "הוספה למועדפים: ") + info(b).t); s.setAttribute("aria-pressed", on ? "true" : "false");
     });

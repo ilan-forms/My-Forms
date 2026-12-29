@@ -68,7 +68,7 @@ function pageEl(i){ return document.querySelector(`.ds-page[data-p="${i}"]`); }
 function drawItem(it){
   let el = document.getElementById("dsi_" + it.id);
   if(!el){ el = document.createElement("div"); el.className = "ds-item"; el.id = "dsi_" + it.id;
-    el.innerHTML = `<img src="${it.src}" alt=""><span class="del" role="button" aria-label="מחיקה">✕</span><span class="rs" aria-hidden="true">⤡</span>`; pageEl(it.page).appendChild(el); bindItem(el, it); }
+    el.innerHTML = `<img src="${it.src}" alt=""><button type="button" class="del" aria-label="מחיקת השדה">✕</button><span class="rs" aria-hidden="true">⤡</span>`; pageEl(it.page).appendChild(el); bindItem(el, it); }
   const pg = DS.pages[it.page];
   el.style.left = (it.x * 100) + "%"; el.style.top = (it.y * 100) + "%"; el.style.width = (it.w * 100) + "%";
   el.style.height = (it.w * it.ar * pg.w / pg.h * 100) + "%";

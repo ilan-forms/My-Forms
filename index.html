@@ -146,7 +146,7 @@
   <label class="f" for="uiFont">גופן</label>
   <select id="uiFont"></select>
   <fieldset class="grp"><legend>גודל כתב</legend><div class="opts">
-    <label><input type="radio" name="uiSize" value="0.9"> קטן</label>
+    <label><input type="radio" name="uiSize" value="0.95"> קטן</label>
     <label><input type="radio" name="uiSize" value="1"> רגיל</label>
     <label><input type="radio" name="uiSize" value="1.12"> גדול</label>
     <label><input type="radio" name="uiSize" value="1.25"> גדול מאוד</label>
@@ -200,66 +200,90 @@
   <div class="empty" id="flNone" hidden>לא נמצא טופס מתאים.</div>
   <div class="empty" id="mfNoForms" hidden>עוד לא נבחרו טפסים. בוחרים אותם בלוח הבקרה, תחת "בחירת טפסים".</div>
   <div class="forms-list">
-    <button type="button" class="form-card-btn" data-open="clock">
+    <div class="form-card-btn" data-open="clock">
+      <button type="button" class="form-card-main">
       <span class="ficon" aria-hidden="true">⏱</span>
       <span class="finfo"><span class="ft">שעון נוכחות</span><span class="fd">כניסה ויציאה יומית ודו״ח חודשי</span><span class="badge new" data-ckbadge>דיווח יומי</span></span>
       <span class="farrow" aria-hidden="true">‹</span>
-    </button>
-    <button type="button" class="form-card-btn" data-open="hadracha">
+      </button>
+    </div>
+    <div class="form-card-btn" data-open="hadracha">
+      <button type="button" class="form-card-main">
       <span class="ficon" aria-hidden="true">🧑‍🏫</span>
       <span class="finfo"><span class="ft">תיעוד הדרכה</span><span class="fd">נספח ב' – טופס חודשי לתיעוד הדרכה פרטנית / קבוצתית</span><span class="badge new">חודשי</span></span>
       <span class="farrow" aria-hidden="true">‹</span>
-    </button>
-    <button type="button" class="form-card-btn" data-open="rikuz">
+      </button>
+    </div>
+    <div class="form-card-btn" data-open="rikuz">
+      <button type="button" class="form-card-main">
       <span class="ficon" aria-hidden="true">🗂️</span>
       <span class="finfo"><span class="ft">דף ריכוז הדרכות</span><span class="fd">נושאי הדרכות – מעקב שנתי אחרי מפגשי ההדרכה עם מודרך אחד</span><span class="badge new">שנתי</span></span>
       <span class="farrow" aria-hidden="true">‹</span>
-    </button>
-    <button type="button" class="form-card-btn" data-open="docsign">
+      </button>
+    </div>
+    <div class="form-card-btn" data-open="docsign">
+      <button type="button" class="form-card-main">
       <span class="ficon" aria-hidden="true">🖋️</span>
       <span class="finfo"><span class="ft">חתימה על מסמך</span><span class="fd">טוענים PDF או תמונה, מוסיפים חתימה ומשתפים</span><span class="badge new">חד פעמי</span></span>
       <span class="farrow" aria-hidden="true">‹</span>
-    </button>
-    <button type="button" class="form-card-btn" data-open="stu">
+      </button>
+    </div>
+    <div class="form-card-btn" data-open="stu">
+      <button type="button" class="form-card-main">
       <span class="ficon" aria-hidden="true">🔒</span>
       <span class="finfo"><span class="ft">טופסי ועדה – תלמידים</span><span class="fd">נספח 8 ונספח 6.12 · ממלאים ושולחים, בלי לשמור פרטי תלמיד</span><span class="badge new">אפס שמירה</span></span>
       <span class="farrow" aria-hidden="true">‹</span>
-    </button>
-    <button type="button" class="form-card-btn" data-open="maanak">
+      </button>
+    </div>
+    <div class="form-card-btn" data-open="maanak">
+      <button type="button" class="form-card-main">
       <span class="ficon" aria-hidden="true">📄</span>
       <span class="finfo"><span class="ft">בקשה למענק השתלמות</span><span class="fd">פרטים אישיים, פרטי הלימודים וחתימה</span><span class="badge new" data-badge="maanak">חדש</span></span>
       <span class="farrow" aria-hidden="true">‹</span>
-    </button>
-    <button type="button" class="form-card-btn" data-open="gefen">
+      </button>
+    </div>
+    <div class="form-card-btn" data-open="gefen">
+      <button type="button" class="form-card-main">
       <span class="ficon" aria-hidden="true">📋</span>
       <span class="finfo"><span class="ft">דוח גפ"ן</span><span class="fd">דיווח שעות בבית הספר</span><span class="badge new" data-badge="gefen">חדש</span></span>
       <span class="farrow" aria-hidden="true">‹</span>
-    </button>
-    <button type="button" class="form-card-btn" data-open="work">
+      </button>
+    </div>
+    <div class="form-card-btn" data-open="work">
+      <button type="button" class="form-card-main">
       <span class="ficon" aria-hidden="true">✅</span>
       <span class="finfo"><span class="ft">כרטיס נוכחות</span><span class="fd">השלמת החתמות חסרות</span><span class="badge new" data-badge="work">חדש</span></span>
       <span class="farrow" aria-hidden="true">‹</span>
-    </button>
-    <button type="button" class="form-card-btn" data-open="hofesh">
+      </button>
+    </div>
+    <div class="form-card-btn" data-open="hofesh">
+      <button type="button" class="form-card-main">
       <span class="ficon" aria-hidden="true">🏖️</span>
       <span class="finfo"><span class="ft">בקשת יציאה לחופש</span><span class="fd">טופס עיריית חיפה, חלק א׳ למילוי העובד</span><span class="badge new" data-badge="hofesh">חדש</span></span>
       <span class="farrow" aria-hidden="true">‹</span>
-    </button>
-    <button type="button" class="form-card-btn" data-open="absence">
+      </button>
+    </div>
+    <div class="form-card-btn" data-open="absence">
+      <button type="button" class="form-card-main">
       <span class="ficon" aria-hidden="true">🧾</span>
       <span class="finfo"><span class="ft">הצהרה על היעדרות</span><span class="fd">טופס א-1: היעדרות למתן סיוע אישי לאדם עם מוגבלות</span><span class="badge new" data-badge="absence">חדש</span></span>
       <span class="farrow" aria-hidden="true">‹</span>
-    </button>
-    <button type="button" class="form-card-btn" data-open="outside">
+      </button>
+    </div>
+    <div class="form-card-btn" data-open="outside">
+      <button type="button" class="form-card-main">
       <span class="ficon" aria-hidden="true">💼</span>
       <span class="finfo"><span class="ft">בקשה להיתר עבודת חוץ</span><span class="fd">עיריית חיפה: בקשת העובד והתחייבותו (חלק א')</span><span class="badge new" data-badge="outside">חדש</span></span>
       <span class="farrow" aria-hidden="true">‹</span>
-    </button>
-    <button type="button" class="form-card-btn" data-open="custom">
+      </button>
+    </div>
+    <div class="form-card-btn" data-open="custom">
+      <button type="button" class="form-card-main">
       <span class="ficon" aria-hidden="true">✍️</span>
       <span class="finfo"><span class="ft">טופס בכתיבה עצמית</span><span class="fd">כותבים או מדביקים טקסט, ומוסיפים תאריך וחתימה</span><span class="badge new" data-badge="custom">חדש</span></span>
       <span class="farrow" aria-hidden="true">‹</span>
-    </button>
+      </button>
+    </div>
   </div>
 </section>
 
@@ -672,7 +696,7 @@
       <button type="button" data-fy="-1" aria-label="למעלה">↑</button>
       <button type="button" data-fy="1" aria-label="למטה">↓</button>
       <button type="button" data-fx="-1" aria-label="שמאלה">←</button>
-      <button type="button" class="primary dsf-done" id="dsfAdjDone">✓</button>
+      <button type="button" class="primary dsf-done" id="dsfAdjDone" aria-label="סיום התאמת השדה">✓</button>
     </div>
     <div class="dsf-more"><button type="button" class="x" id="dsfAdjGo">📐 גודל ומיקום</button><button type="button" class="x" id="dsfMove">↔ גרירה</button><button type="button" class="x" id="dsfRename">שינוי שם</button><button type="button" class="x" id="dsfDel">זה לא שדה – הסרה</button></div>
   </form>

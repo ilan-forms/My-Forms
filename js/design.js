@@ -1,13 +1,13 @@
 /* ================= עיצוב: מצב תצוגה, צבע, גופן, גודל כתב וסדר הטפסים ================= */
 (function(){
-const ACCENTS = {   // [בהיר: כפתור, הדגשה, רקע רך] [כהה: ...]
-  blue:   { name: "כחול",   l: ["#1E40AF","#3B82F6","#EFF6FF"], d: ["#3B82F6","#60A5FA","#1E3A5F"] },
-  teal:   { name: "טורקיז", l: ["#0F766E","#14B8A6","#F0FDFA"], d: ["#14B8A6","#2DD4BF","#134E4A"] },
-  green:  { name: "ירוק",   l: ["#047857","#10B981","#ECFDF5"], d: ["#10B981","#34D399","#064E3B"] },
-  violet: { name: "סגול",   l: ["#6D28D9","#8B5CF6","#F5F3FF"], d: ["#8B5CF6","#A78BFA","#3B2A6B"] },
-  pink:   { name: "ורוד",   l: ["#BE185D","#EC4899","#FDF2F8"], d: ["#EC4899","#F472B6","#5B1D3D"] },
-  orange: { name: "כתום",   l: ["#C2410C","#F97316","#FFF7ED"], d: ["#F97316","#FB923C","#5A2A0C"] },
-  slate:  { name: "אפור",   l: ["#334155","#64748B","#F1F5F9"], d: ["#64748B","#94A3B8","#1E293B"] }
+const ACCENTS = {   // [בהיר: כפתור, הדגשה, רקע רך] [כהה: כפתור כהה (לבן עליו עובר AA), הדגשה, רקע רך]
+  blue:   { name: "כחול",   l: ["#1E40AF","#3B82F6","#EFF6FF"], d: ["#2563EB","#60A5FA","#1E3A5F"] },
+  teal:   { name: "טורקיז", l: ["#0F766E","#14B8A6","#F0FDFA"], d: ["#0F766E","#2DD4BF","#134E4A"] },
+  green:  { name: "ירוק",   l: ["#047857","#10B981","#ECFDF5"], d: ["#047857","#34D399","#064E3B"] },
+  violet: { name: "סגול",   l: ["#6D28D9","#8B5CF6","#F5F3FF"], d: ["#6D28D9","#C4B5FD","#3B2A6B"] },
+  pink:   { name: "ורוד",   l: ["#BE185D","#EC4899","#FDF2F8"], d: ["#BE185D","#F472B6","#5B1D3D"] },
+  orange: { name: "כתום",   l: ["#C2410C","#F97316","#FFF7ED"], d: ["#C2410C","#FB923C","#5A2A0C"] },
+  slate:  { name: "אפור",   l: ["#334155","#64748B","#F1F5F9"], d: ["#475569","#94A3B8","#1E293B"] }
 };
 const FONTS = {
   Assistant: { name: "אסיסטנט (ברירת מחדל)", g: null },
@@ -17,16 +17,17 @@ const FONTS = {
   Arimo: { name: "ארימו (כמו Arial)", g: null },
   "Frank Ruhl Libre": { name: "פרנק רוהל (עם סריפים)", g: "Frank+Ruhl+Libre:wght@400;700" }
 };
-const SIZES = [["0.9","קטן"],["1","רגיל"],["1.12","גדול"],["1.25","גדול מאוד"]];
+const SIZES = [["0.95","קטן"],["1","רגיל"],["1.12","גדול"],["1.25","גדול מאוד"]];
 const DEF = { theme: "auto", accent: "blue", font: "Assistant", size: "1", order: [] };
 const KEY = "ui_prefs";
 let U = { ...DEF };
 try{ U = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; }catch(_){}
+if(U.size === "0.9") U.size = "0.95";   // רצפת zoom: "קטן" לא יורד מתחת ל-0.95
 
 function css(){
-  const a = ACCENTS[U.accent] || ACCENTS.blue, v = ([b,f,s]) => `--btn:${b};--focus:${f};--blue-soft:${s};`;
+  const a = ACCENTS[U.accent] || ACCENTS.blue, v = ([b,f,s], ink) => `--btn:${b};--focus:${f};--blue-soft:${s};--accent-ink:${ink};`;
   const f = U.font !== "Assistant" ? `body,button,input,select,textarea,h1,h2,h3,.fsub,.ftitle,.dcard .dv,.modes button,.folder-head{font-family:"${U.font}",Arial,sans-serif !important}` : "";
-  return `:root{${v(a.l)}}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){${v(a.d)}}}:root[data-theme="dark"]{${v(a.d)}}` + f
+  return `:root{${v(a.l, a.l[0])}}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){${v(a.d, a.d[1])}}}:root[data-theme="dark"]{${v(a.d, a.d[1])}}` + f
     + (U.size !== "1" ? `body{zoom:${U.size}}` : "");
 }
 function loadFont(){
@@ -81,7 +82,7 @@ function draw(){
   $("#uiFont").innerHTML = Object.entries(FONTS).map(([k, f]) => `<option value="${esc(k)}" ${k === U.font ? "selected" : ""}>${esc(f.name)}</option>`).join("");
   const on = myForms(), keys = orderKeys().filter(k => on.includes(k));
   $("#uiOrder").innerHTML = keys.length ? keys.map((k, i) => { const f = MY_FORMS.find(x => x.k === k);
-    return `<div class="ui-ord" data-k="${k}"><span>${esc(f.label)}</span><button type="button" data-mv="-1" aria-label="למעלה" ${i ? "" : "disabled"}>▲</button><button type="button" data-mv="1" aria-label="למטה" ${i < keys.length - 1 ? "" : "disabled"}>▼</button></div>`; }).join("")
+    return `<div class="ui-ord" data-k="${k}"><span>${esc(f.label)}</span><button type="button" data-mv="-1" aria-label="הזזת ${esc(f.label)} למעלה" ${i ? "" : "disabled"}>▲</button><button type="button" data-mv="1" aria-label="הזזת ${esc(f.label)} למטה" ${i < keys.length - 1 ? "" : "disabled"}>▼</button></div>`; }).join("")
     : '<div class="empty">בוחרים טפסים ב"בחירת טפסים", ואז אפשר לסדר אותם כאן.</div>';
 }
 function wire(){

@@ -29,7 +29,8 @@
   $("#loading").hidden = true; form.hidden = false; $("#foot").hidden = false; $("#bar").hidden = false;
   const upd = () => {
     const ans = R.collect(form, def);
-    $("#progFill").style.width = Math.round(R.progress(def, ans) * 100) + "%";
+    const pct = Math.round(R.progress(def, ans) * 100);
+    $("#progFill").style.width = pct + "%"; $("#progBar").setAttribute("aria-valuenow", pct);
     try { localStorage.setItem(draftKey, JSON.stringify({ answers: ans, name: $("#respName") ? $("#respName").value : "", at: Date.now() })); } catch (e) {}
   };
   form.addEventListener("input", upd); form.addEventListener("change", upd); upd();

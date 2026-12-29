@@ -250,11 +250,11 @@ function renderEditor() {
     <label class="chk"><input type="checkbox" data-f="exportMeta"${d.exportMeta === false ? "" : " checked"}> בייצוא לאקסל: עמודות מספר ותאריך מילוי</label></div>`;
   d.sections.forEach((s, si) => {
     h += `<div class="card edsec" data-si="${si}"><div class="edq-h"><b>חלק ${si + 1}</b><span>
-      <button class="ico" data-e="secUp" title="הזזה למעלה">▲</button><button class="ico" data-e="secDown" title="הזזה למטה">▼</button><button class="ico" data-e="secDel" title="מחיקת החלק">🗑</button></span></div>
+      <button class="ico" data-e="secUp" title="הזזה למעלה" aria-label="הזזת חלק ${si + 1} למעלה">▲</button><button class="ico" data-e="secDown" title="הזזה למטה" aria-label="הזזת חלק ${si + 1} למטה">▼</button><button class="ico" data-e="secDel" title="מחיקת החלק" aria-label="מחיקת חלק ${si + 1}">🗑</button></span></div>
       <span class="lbl">כותרת החלק</span><input data-sf="title" value="${esc(s.title || "")}" placeholder="אפשר להשאיר ריק">`;
     s.questions.forEach((q, qi) => {
       h += `<div class="edq" data-qi="${qi}"><div class="edq-h"><b>${q.sub ? `המשך לשאלה ${q.num}` : `שאלה ${q.num}`}</b><span>
-        <button class="ico" data-e="qUp">▲</button><button class="ico" data-e="qDown">▼</button><button class="ico" data-e="qDel">🗑</button></span></div>
+        <button class="ico" data-e="qUp" aria-label="הזזת שאלה ${q.num} למעלה">▲</button><button class="ico" data-e="qDown" aria-label="הזזת שאלה ${q.num} למטה">▼</button><button class="ico" data-e="qDel" aria-label="מחיקת שאלה ${q.num}">🗑</button></span></div>
         <textarea data-qf="text" rows="2" placeholder="נוסח השאלה">${esc(q.text)}</textarea>
         <span class="lbl">הסבר / הנחיה (לא חובה)</span><textarea data-qf="hint" rows="1">${esc(q.hint || "")}</textarea>
         <span class="lbl">סוג תשובה</span><select data-qf="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}"${q.type === k ? " selected" : ""}>${v}</option>`).join("")}</select>`;
@@ -326,12 +326,12 @@ $("#save").onclick = async () => {
 /* ---------- תוצאות ---------- */
 async function openResults(s) {
   st.res = s; st.tab = "q"; view("Res"); $("#resTitle").textContent = s.title; $("#res").innerHTML = '<div class="card empty">טוען…</div>';
-  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === "q"));
+  document.querySelectorAll(".tabs button").forEach((x) => { x.classList.toggle("on", x.dataset.tab === "q"); x.setAttribute("aria-selected", x.dataset.tab === "q" ? "true" : "false"); });
   const { data, error } = await sb.from("survey_responses").select("id,respondent_name,answers,created_at").eq("survey_id", s.id).order("created_at");
   if (error) { $("#res").innerHTML = `<div class="card empty">${esc(error.message)}</div>`; return; }
   st.resRows = data || []; renderResults();
 }
-document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { st.tab = b.dataset.tab; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b)); renderResults(); });
+document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { st.tab = b.dataset.tab; document.querySelectorAll(".tabs button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b ? "true" : "false"); }); renderResults(); });
 const who = (r, i) => r.respondent_name ? r.respondent_name : "ממלא/ת " + (i + 1);
 const ansText = (q, v) => v == null ? "" : q.type === "hdate" ? (v.heb ? v.heb + (q.parasha === false ? "" : ` · ${v.parasha}`) : "") : Array.isArray(v) ? (q.type === "list" ? v.filter(Boolean).map((x, i) => `${i + 1}. ${x}`).join("\n") : v.join(", ")) : String(v);
 

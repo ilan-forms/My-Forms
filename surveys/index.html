@@ -20,7 +20,7 @@
 <script src="render.js?v=4"></script>
 </head>
 <body>
-<div class="bar" id="bar" hidden><div class="bar-in"><div class="prog"><i id="progFill"></i></div><div class="fs" aria-label="גודל הכתב"><button type="button" id="fsDown" aria-label="הקטנת הכתב">א−</button><button type="button" id="fsUp" aria-label="הגדלת הכתב">א+</button></div></div></div>
+<div class="bar" id="bar" hidden><div class="bar-in"><div class="prog" id="progBar" role="progressbar" aria-label="התקדמות המילוי" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progFill"></i></div><div class="fs" aria-label="גודל הכתב"><button type="button" id="fsDown" aria-label="הקטנת הכתב">א−</button><button type="button" id="fsUp" aria-label="הגדלת הכתב">א+</button></div></div></div>
 <main>
   <div id="loading" class="card center muted">טוען את השאלון…</div>
   <div id="err" class="card center" hidden></div>
