@@ -467,14 +467,15 @@ async function buildDocx(data,kind){
     const rid="rIdAttSig1"; const {bytes,w,h}=data.sig;
     const CM=360000;
     const A="http://schemas.openxmlformats.org/drawingml/2006/main", PIC="http://schemas.openxmlformats.org/drawingml/2006/picture";
-    let cx=Math.round(3.6*CM), cy2=Math.round(cx*h/w); if(cy2>1.1*CM){ cy2=Math.round(1.1*CM); cx=Math.round(cy2*w/h); }
+    const gefenSig=kind==="gefen";
+    let cx=Math.round((gefenSig?2.0:3.6)*CM), cy2=Math.round(cx*h/w); const maxCy=(gefenSig?0.65:1.1)*CM; if(cy2>maxCy){ cy2=Math.round(maxCy); cx=Math.round(cy2*w/h); }
     // page text width from the section properties (twips -> EMU)
     const sect=elsW(doc,"pgSz")[0], mar=elsW(doc,"pgMar")[0]; const ga=(el,n)=>el?+(el.getAttributeNS(W,n)||el.getAttribute("w:"+n)||0):0;
     const textW=((ga(sect,"w")||11906)-(ga(mar,"left")||1800)-(ga(mar,"right")||1800))*635;
     const PT=sigPos?sigPos.pt:11; const CHAR=0.01727*PT*CM; // average glyph width at the form's body size
     const labelW=(sigPos?sigPos.labelChars:20)*CHAR, lineW=SIG_LINE*CHAR;
     const lineCenterFromLeft=textW-labelW-lineW/2;              // paragraph is right-aligned (RTL)
-    const posH=Math.round(lineCenterFromLeft-cx/2);
+    const posH=gefenSig?Math.round(textW-labelW-cx-0.3*CM):Math.round(lineCenterFromLeft-cx/2);
     const baseline=((sigPos?sigPos.before:120)*635)+Math.round(0.0382*PT*CM); // top of paragraph -> text baseline
     const posV=Math.round(baseline-cy2+0.05*CM);                 // signature bottom just above the line
     const drawing=`<w:r><w:rPr><w:noProof/></w:rPr><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="251660288" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="margin"><wp:posOffset>${posH}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>${posV}</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy2}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="9101" name="Signature"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="${A}" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="${A}"><a:graphicData uri="${PIC}"><pic:pic xmlns:pic="${PIC}"><pic:nvPicPr><pic:cNvPr id="0" name="signature.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy2}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>`;
