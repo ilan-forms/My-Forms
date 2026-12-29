@@ -16,7 +16,7 @@ const store = {
 const _lazy={};
 function loadScriptOnce(src){ if(!_lazy[src]) _lazy[src]=new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=()=>{ delete _lazy[src]; rej(new Error("טעינת "+src+" נכשלה")); }; document.head.appendChild(s); }); return _lazy[src]; }
 window.ensureXlsx=()=>window.XLSX?Promise.resolve():loadScriptOnce("lib/xlsx.full.min.js");
-window.ensureTemplates=()=>typeof MAANAK_B64!=="undefined"?Promise.resolve():loadScriptOnce("js/templates.js");
+window.ensureTemplates=async()=>{ if(typeof MAANAK_B64!=="undefined") return; await loadScriptOnce("js/templates.js"); if(typeof MAANAK_B64==="undefined"){ delete _lazy["js/templates.js"]; await loadScriptOnce("js/templates.js?v=2"); } if(typeof MAANAK_B64==="undefined") throw new Error("טעינת התבניות נכשלה. סגור ופתח את האפליקציה."); };
 /* מטפל שגיאות גלובלי: הודעה בעברית בלי נתונים אישיים, עם העתקת פרטים טכניים */
 let _errShown=false;
 function globalError(msg){ if(_errShown) return; _errShown=true;
@@ -1814,7 +1814,7 @@ async function makeForm(k){
     clearTimeout(_draftT); saveDraft(k,{doneAt:Date.now()});
     preparePdf(k,d.pdf,fname,F.ext==="pdf"?blob:null);
     let msg="הקובץ מוכן והורד.", bad=false;
-    if(cloud.user){ const ok=await cloudSaveForm(k,blob); msg+= ok?" נשמר גם בענן.":" השמירה בענן נכשלה."; if(!ok) bad=true; }
+    if(cloud.user){ let ok=false; try{ ok=await cloudSaveForm(k,blob); }catch(_){ ok=false; } if(ok) msg+=" נשמר גם בענן."; else if(!navigator.onLine) msg+=" בלי חיבור — לא נשמר בענן."; else { msg+=" השמירה בענן נכשלה."; bad=true; } }
     if(!sig) msg+=" לא נוספה חתימה כי אין חתימה שמורה (לוח הבקרה).";
     if(d.warn.length){ msg+=" שים לב: "+d.warn.join(" "); bad=true; }
     setStatus(F.status,msg,bad?"err":"ok");

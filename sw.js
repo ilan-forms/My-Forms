@@ -1,7 +1,7 @@
 /* Service Worker – הטפסים שלי PWA (כולל עבודה בלי אינטרנט) */
 // מטמון מפוצל: קוד (מתעדכן לפי תוכן, tools/sw-version.mjs) וספריות/PDF (קבוע).
 // עדכון קוד קטן מוריד רק את הקוד, לא שוב כ־10MB של ספריות.
-const CACHE = "mmale-tfasim-3bdbbabb9d";
+const CACHE = "mmale-tfasim-01dfbdef09";
 const LIB_CACHE = "mmale-tfasim-lib-v1";
 const PRECACHE = [
   "./index.html",
