@@ -688,12 +688,12 @@ function plabelValue(x,label,value,xr,y,size,field){
   ptext(x,txt,vx,y,{size}); pline(x,vx-vw,y+size*0.62,vx,y+size*0.62);
 }
 // signature line: label, then a line to its left with the signature image sitting on it
-function psign(x,label,xr,y,lineLen,sig,size){
+function psign(x,label,xr,y,lineLen,sig,size,opt){
   if(y+size*0.55>A4H-6) drawOverflow(label.replace(/[:.\s]+$/,""));
   const lw=ptext(x,label,xr,y,{size}); const x1=xr-lw-6, x0=x1-lineLen, ly=y+size*0.55;
   pline(x,x0,ly,x1,ly);
-  if(sig){ const bw=Math.min(lineLen-10,150), bh=48; const k=Math.min(bw/sig.width,bh/sig.height);
-    const w=sig.width*k, h=sig.height*k; x.drawImage(sig,(x0+x1)/2-w/2,ly-h+4,w,h); }
+  if(sig){ const bw=Math.min(lineLen-10,150), bh=(opt&&opt.h)||48; const k=Math.min(bw/sig.width,bh/sig.height);
+    const w=sig.width*k, h=sig.height*k; x.drawImage(sig,(x0+x1)/2-w/2+((opt&&opt.dx)||0),ly-h+((opt&&opt.dy)!=null?opt.dy:4),w,h); }
 }
 function drawWork(x,d,sig){
   if(ptext(x,"כרטיס נוכחות חודשי - "+(d.month||""),A4W/2,98,{bold:true,size:16,align:"center"})>A4W-80) drawCut("חודש");
@@ -739,7 +739,7 @@ function drawGefen(x,d,sig){
   pcell(x,'סה"כ',cols[3][0],cols[3][1],tb,totH,{size:15,bold:true}); pcell(x,fmtHM(sum),cols[4][0],cols[4][1],tb,totH,{size:15,bold:true});
   const sy=tb+totH+60;
   if(sy+88+15>A4H) drawOverflow("חתימות");
-  psign(x,"חתימת הפסיכולוג.ית",R,sy,175,sig,15); psign(x,'חתימת מנהל.ת ביה"ס',R,sy+44,150,null,15); psign(x,'חתימת מנהלת שפ"ח חיפה',R,sy+88,150,null,15);
+  psign(x,"חתימת הפסיכולוג.ית",R,sy,175,sig,15,{h:34,dx:38,dy:9}); psign(x,'חתימת מנהל.ת ביה"ס',R,sy+44,150,null,15); psign(x,'חתימת מנהלת שפ"ח חיפה',R,sy+88,150,null,15);
 }
 function wrapLines(x,str,maxW,size,bold){ x.font=pf(bold,size); const out=[];
   String(str).split(/\n/).forEach(par=>{ let row=""; par.split(/\s+/).filter(Boolean).forEach(w=>{ const t=row?row+" "+w:w; if(row && x.measureText(t).width>maxW){ out.push(row); row=w; } else row=t; }); out.push(row); });
