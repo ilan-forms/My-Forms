@@ -1095,12 +1095,12 @@ async function loadGefenFromClock(){
 $("#gSrcLoad").onclick = loadGefenFromClock;
 $("#gSrcMonth").addEventListener("change", loadGefenFromClock);
 $("#gSrcWp").addEventListener("change", () => { store.set("att_gefen_wp", $("#gSrcWp").value, true); loadGefenFromClock(); });
-$("#gSrcMonth").value = workMonth();
+$("#gSrcMonth").value = todayISO().slice(0,7); // גפ"ן מתחיל בחודש הנוכחי, לא בחודש הכרטיס הקודם
 window.CKW = {
   // כשנכנסים לטופס: רשימת מקומות העבודה מתעדכנת, ואם הטופס ריק – נטען מהשעון
   enter(m){
     if(m === "work"){ fillSrcWp(); if(S.clock.length) loadFromClock(); }
-    if(m === "gefen"){ fillGWp(); if(!G.rows.length) loadGefenFromClock(); }
+    if(m === "gefen"){ fillGWp(); if(!G.rows.length){ $("#gSrcMonth").value = todayISO().slice(0,7); loadGefenFromClock(); } }
   },
   srcText(){ return S.hrsSrc === "clock" ? `בשעון הנוכחות שלך באפליקציה (${$("#srcWp").value || "כל המקומות"})` : S.hrsSrc === "excel" ? "בקובץ האקסל" : "בשעות שהזנת"; },
   afterClockFile(){ $("#srcMonth").value = workMonth(); if(S.hrsSrc === "clock") loadFromClock(); },
