@@ -1,6 +1,6 @@
 /* Service Worker – הטפסים שלי PWA (כולל עבודה בלי אינטרנט) */
 // הגרסה מתעדכנת אוטומטית (tools/sw-version.mjs) לפי תוכן כל הקבצים שנשמרים מראש
-const CACHE = "mmale-tfasim-fcf7ef28ae";
+const CACHE = "mmale-tfasim-6695439abb";
 const PRECACHE = [
   "./",
   "./index.html",

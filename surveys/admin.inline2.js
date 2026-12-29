@@ -202,12 +202,34 @@ $("#fromPaste").onclick = () => { const t = $("#paste").value.trim(); if (!t) { 
 $("#fromBlank").onclick = () => startEdit(null, { title: "שאלון חדש", sections: [{ title: "", questions: [{ id: "q1", num: "1", type: "text", text: "", hint: "" }] }] });
 
 /* ---------- עריכה ---------- */
+
+/* ---------- טיוטת עורך (שלב 3): נשמרת במכשיר, משוחזרת בפתיחה חוזרת, פגה אחרי 60 יום ---------- */
+const ED_KEY = "survey_ed_draft";
+let _edT = null;
+function edDraftSave() {
+  if (!st.ed || !st.ed.dirty) return;
+  clearTimeout(_edT);
+  _edT = setTimeout(() => { try { localStorage.setItem(ED_KEY, JSON.stringify({ id: st.ed.id, def: st.ed.def, at: Date.now(), owner: st.user ? st.user.id : "" })); } catch (e) {} }, 500);
+}
+function edDraftLoad(id) {
+  try {
+    const d = JSON.parse(localStorage.getItem(ED_KEY) || "null"); if (!d) return null;
+    if (Date.now() - (d.at || 0) > 60 * 864e5) { localStorage.removeItem(ED_KEY); return null; }
+    if (d.owner && st.user && d.owner !== st.user.id) { localStorage.removeItem(ED_KEY); return null; }   // טיוטה של משתמש קודם לא עוברת הלאה
+    return (d.id || null) === (id || null) ? d : null;
+  } catch (e) { return null; }
+}
+function edDraftClear() { clearTimeout(_edT); try { localStorage.removeItem(ED_KEY); } catch (e) {} }
 function openEditor(s) { startEdit(s.id, JSON.parse(JSON.stringify(Object.assign({ title: s.title }, s.definition || {}))), (st.counts[s.id] || {}).n || 0); }
 function startEdit(id, def, nResp = 0) {
+  const draft = edDraftLoad(id);
+  let restored = 0;
+  if (draft && draft.def && JSON.stringify(draft.def) !== JSON.stringify(def)) { def = draft.def; restored = draft.at; }
   def.nameMode = def.nameMode || "optional"; def.sections = def.sections || [];
-  st.ed = { id, def, nResp, dirty: !id };
+  st.ed = { id, def, nResp, dirty: !id || !!restored };
   $("#editWarn").innerHTML = nResp ? `<div class="card" style="background:var(--amber-bg);color:var(--amber);border:none">לשאלון כבר יש ${nResp} תשובות. שינוי נוסח שאלה לא מוחק תשובות, אבל מחיקת שאלה תסתיר את התשובות שניתנו לה.</div>` : "";
   renderEditor(); view("Edit");
+  if (restored) toast("שוחזרה טיוטת עריכה מהמכשיר (" + fmt(restored) + "). שמירה תעדכן את השאלון.");
 }
 function nextId(def) { let m = 0; R.allQuestions(def).forEach((q) => { const n = +String(q.id).replace(/\D/g, ""); if (n > m) m = n; }); return "q" + (m + 1); }
 function renumber(def) { let n = 0; def.sections.forEach((s) => s.questions.forEach((q, i) => { if (q.sub && (i > 0 || n > 0)) q.num = String(n); else { q.sub = false; q.num = String(++n); } })); }
@@ -251,7 +273,7 @@ function renderEditor() {
   $("#editor").innerHTML = h;
 }
 $("#editor").addEventListener("input", (e) => {
-  const t = e.target, d = st.ed.def; st.ed.dirty = true;
+  const t = e.target, d = st.ed.def; st.ed.dirty = true; edDraftSave();
   if (t.dataset.f) { d[t.dataset.f] = t.type === "checkbox" ? t.checked : t.value; return; }
   const sec = t.closest("[data-si]"); if (!sec) return; const s = d.sections[+sec.dataset.si];
   if (t.dataset.sf) { s[t.dataset.sf] = t.value; return; }
@@ -265,7 +287,7 @@ $("#editor").addEventListener("input", (e) => {
   if (k === "type") { if (q.type === "scale") { q.min = q.min ?? 1; q.max = q.max ?? 5; } if ((q.type === "choice" || q.type === "multi") && !q.options) q.options = ["כן", "לא"]; if (q.type === "list") q.count = q.count || 3; renderEditor(); }
 });
 $("#editor").addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-e]"); if (!b) return; const d = st.ed.def; st.ed.dirty = true;
+  const b = e.target.closest("[data-e]"); if (!b) return; const d = st.ed.def; st.ed.dirty = true; edDraftSave();
   const sec = b.closest("[data-si]"), si = sec ? +sec.dataset.si : -1, qe = b.closest("[data-qi]"), qi = qe ? +qe.dataset.qi : -1;
   const mv = (arr, i, j) => { if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; };
   switch (b.dataset.e) {
@@ -298,7 +320,7 @@ $("#save").onclick = async () => {
   else res = await sb.from("survey_forms").insert({ title, definition, owner: st.user.id }).select("id").single();
   b.disabled = false; b.textContent = "שמירת השאלון";
   if (res.error) { showAlert("השמירה לא הצליחה: " + res.error.message); return; }
-  const isNew = !st.ed.id; st.ed = null; await loadList(); toast(isNew ? "השאלון נשמר ופתוח למילוי" : "השינויים נשמרו");
+  const isNew = !st.ed.id; st.ed = null; edDraftClear(); await loadList(); toast(isNew ? "השאלון נשמר ופתוח למילוי" : "השינויים נשמרו");
 };
 
 /* ---------- תוצאות ---------- */

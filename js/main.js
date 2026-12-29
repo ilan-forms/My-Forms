@@ -467,14 +467,15 @@ async function buildDocx(data,kind){
     const rid="rIdAttSig1"; const {bytes,w,h}=data.sig;
     const CM=360000;
     const A="http://schemas.openxmlformats.org/drawingml/2006/main", PIC="http://schemas.openxmlformats.org/drawingml/2006/picture";
-    let cx=Math.round(3.6*CM), cy2=Math.round(cx*h/w); if(cy2>1.1*CM){ cy2=Math.round(1.1*CM); cx=Math.round(cy2*w/h); }
+    const gefenSig=kind==="gefen";
+    let cx=Math.round((gefenSig?2.0:3.6)*CM), cy2=Math.round(cx*h/w); const maxCy=(gefenSig?0.65:1.1)*CM; if(cy2>maxCy){ cy2=Math.round(maxCy); cx=Math.round(cy2*w/h); }
     // page text width from the section properties (twips -> EMU)
     const sect=elsW(doc,"pgSz")[0], mar=elsW(doc,"pgMar")[0]; const ga=(el,n)=>el?+(el.getAttributeNS(W,n)||el.getAttribute("w:"+n)||0):0;
     const textW=((ga(sect,"w")||11906)-(ga(mar,"left")||1800)-(ga(mar,"right")||1800))*635;
     const PT=sigPos?sigPos.pt:11; const CHAR=0.01727*PT*CM; // average glyph width at the form's body size
     const labelW=(sigPos?sigPos.labelChars:20)*CHAR, lineW=SIG_LINE*CHAR;
     const lineCenterFromLeft=textW-labelW-lineW/2;              // paragraph is right-aligned (RTL)
-    const posH=Math.round(lineCenterFromLeft-cx/2);
+    const posH=gefenSig?Math.round(textW-labelW-cx-0.3*CM):Math.round(lineCenterFromLeft-cx/2);
     const baseline=((sigPos?sigPos.before:120)*635)+Math.round(0.0382*PT*CM); // top of paragraph -> text baseline
     const posV=Math.round(baseline-cy2+0.05*CM);                 // signature bottom just above the line
     const drawing=`<w:r><w:rPr><w:noProof/></w:rPr><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="251660288" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="margin"><wp:posOffset>${posH}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>${posV}</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy2}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="9101" name="Signature"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="${A}" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="${A}"><a:graphicData uri="${PIC}"><pic:pic xmlns:pic="${PIC}"><pic:nvPicPr><pic:cNvPr id="0" name="signature.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy2}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>`;
@@ -557,9 +558,10 @@ function parseGefen(bytes){
   }
   return out.sort((a,b)=>(a.date+a.in).localeCompare(b.date+b.in));
 }
-function gAutoMonth(){ if(!G.monthAuto||!G.rows.length) return; const ym=monthOf(G.rows.map(r=>r.date)); $("#gMonth").value=monthLabel(ym); }
+function gAutoMonth(){ if(!G.monthAuto) return; const ym=G.rows.length?monthOf(G.rows.map(r=>r.date)):todayISO().slice(0,7); $("#gMonth").value=monthLabel(ym); }
 $("#gMonth").addEventListener("input",()=>{ G.monthAuto=false; staleGefen(); });
 function renderG(){
+  if(!G.rows.length) gAutoMonth();
   const tb=$("#gRows"); tb.innerHTML=""; $("#gNoRows").hidden=G.rows.length>0; let sum=0;
   G.rows.forEach((r,i)=>{ const m=gDur(r); sum+=m; const tr=document.createElement("tr");
     tr.innerHTML=`<td><input type="date" data-k="date" value="${r.date}" aria-label="תאריך"></td><td>${dayFull(r.date)}</td>
@@ -688,12 +690,12 @@ function plabelValue(x,label,value,xr,y,size,field){
   ptext(x,txt,vx,y,{size}); pline(x,vx-vw,y+size*0.62,vx,y+size*0.62);
 }
 // signature line: label, then a line to its left with the signature image sitting on it
-function psign(x,label,xr,y,lineLen,sig,size){
+function psign(x,label,xr,y,lineLen,sig,size,opt){
   if(y+size*0.55>A4H-6) drawOverflow(label.replace(/[:.\s]+$/,""));
   const lw=ptext(x,label,xr,y,{size}); const x1=xr-lw-6, x0=x1-lineLen, ly=y+size*0.55;
   pline(x,x0,ly,x1,ly);
-  if(sig){ const bw=Math.min(lineLen-10,150), bh=48; const k=Math.min(bw/sig.width,bh/sig.height);
-    const w=sig.width*k, h=sig.height*k; x.drawImage(sig,(x0+x1)/2-w/2,ly-h+4,w,h); }
+  if(sig){ const bw=Math.min(lineLen-10,150), bh=(opt&&opt.h)||48; const k=Math.min(bw/sig.width,bh/sig.height);
+    const w=sig.width*k, h=sig.height*k; x.drawImage(sig,(opt&&opt.right)?x1-w-12:(x0+x1)/2-w/2+((opt&&opt.dx)||0),ly-h+((opt&&opt.dy)!=null?opt.dy:4),w,h); }
 }
 function drawWork(x,d,sig){
   if(ptext(x,"כרטיס נוכחות חודשי - "+(d.month||""),A4W/2,98,{bold:true,size:16,align:"center"})>A4W-80) drawCut("חודש");
@@ -739,7 +741,7 @@ function drawGefen(x,d,sig){
   pcell(x,'סה"כ',cols[3][0],cols[3][1],tb,totH,{size:15,bold:true}); pcell(x,fmtHM(sum),cols[4][0],cols[4][1],tb,totH,{size:15,bold:true});
   const sy=tb+totH+60;
   if(sy+88+15>A4H) drawOverflow("חתימות");
-  psign(x,"חתימת הפסיכולוג.ית",R,sy,175,sig,15); psign(x,'חתימת מנהל.ת ביה"ס',R,sy+44,150,null,15); psign(x,'חתימת מנהלת שפ"ח חיפה',R,sy+88,150,null,15);
+  psign(x,"חתימת הפסיכולוג.ית",R,sy,175,sig,15,{h:24,right:true,dy:7}); psign(x,'חתימת מנהל.ת ביה"ס',R,sy+44,150,null,15); psign(x,'חתימת מנהלת שפ"ח חיפה',R,sy+88,150,null,15);
 }
 function wrapLines(x,str,maxW,size,bold){ x.font=pf(bold,size); const out=[];
   String(str).split(/\n/).forEach(par=>{ let row=""; par.split(/\s+/).filter(Boolean).forEach(w=>{ const t=row?row+" "+w:w; if(row && x.measureText(t).width>maxW){ out.push(row); row=w; } else row=t; }); out.push(row); });
@@ -927,12 +929,75 @@ function hidePdf(kind){ const ui=PDF_UI[kind]; const had=!!pdfFiles[kind]; pdfGe
   if(ui){ $(ui.share).hidden=true; $(ui.dl).hidden=true; } return had; }
 function staleForm(k){ const F=FORMS[k]; const had=!!F.last||!!pdfFiles[k];
   F.last=null; $(F.drive).hidden=true; hidePdf(k); if(had) setStatus(F.status,STALE_MSG,"err"); }
-function staleWork(){ const had=!!lastFile||!!pdfFiles.work;
+function staleWork(){ wgSave("work"); const had=!!lastFile||!!pdfFiles.work;
   lastFile=null; $("#driveBtn").hidden=true; hidePdf("work"); if(had){ setStatus("#s5status",STALE_MSG,"err"); renderDash(); } }
-function staleGefen(){ const had=!!gLast||!!pdfFiles.gefen;
+function staleGefen(){ wgSave("gefen"); const had=!!gLast||!!pdfFiles.gefen;
   gLast=null; $("#gDriveBtn").hidden=true; hidePdf("gefen"); if(had){ setStatus("#gMakeStatus",STALE_MSG,"err"); renderDash(); } }
 function staleAllSigned(){ staleWork(); staleGefen(); KINDS.forEach(staleForm); }   // חתימה/שם/ת.ז. משותפים
 window.staleOut={ form:staleForm, work:staleWork, gefen:staleGefen, hidePdf, msg:STALE_MSG };
+/* ---------- טיוטות כרטיס נוכחות וגפ״ן (שלב 3): נשמרות אוטומטית, מוצפנות בכספת כשהנעילה פעילה, פגות אחרי 60 יום ---------- */
+const WG_KEY={work:"work_draft",gefen:"gefen_draft"};
+let _wgT={}, _wgSuppress=false;
+function wgAgeText(at){ if(!at) return ""; const d=new Date(at), now=new Date();
+  const hm=pad2(d.getHours())+":"+pad2(d.getMinutes());
+  if(d.toDateString()===now.toDateString()) return "היום ב-"+hm;
+  const y=new Date(now); y.setDate(y.getDate()-1);
+  if(d.toDateString()===y.toDateString()) return "אתמול ב-"+hm;
+  return fmtDate(d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate()))+" ב-"+hm; }
+function wgBar(kind,at){
+  const host=$(kind==="work"?"#s2":"#g2"); if(!host) return;
+  let bar=document.getElementById(kind+"DraftBar");
+  if(!at){ if(bar) bar.remove(); return; }
+  if(!bar){ bar=document.createElement("div"); bar.id=kind+"DraftBar"; bar.className="hint"; bar.setAttribute("role","status");
+    bar.style.cssText="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px";
+    const tx=document.createElement("span"); tx.className="wg-txt"; bar.appendChild(tx);
+    const b=document.createElement("button"); b.type="button"; b.textContent="התחל חדש"; b.onclick=()=>wgStartNew(kind); bar.appendChild(b);
+    host.insertBefore(bar,host.children[1]||null); }
+  bar.querySelector(".wg-txt").textContent="💾 טיוטה שמורה במכשיר · עודכנה "+wgAgeText(at)+" · נשמרת אוטומטית ופגה אחרי 60 יום בלי שימוש.";
+}
+function wgSaveNow(kind){
+  try{
+    if(kind==="work"){
+      if(!S.rows.length&&!S.clock.length&&!Object.keys(S.excel).length){ localStorage.removeItem(WG_KEY.work); wgBar("work",0); return; }
+      const at=Date.now();
+      localStorage.setItem(WG_KEY.work,JSON.stringify({v:1,at,rows:S.rows,clock:S.clock,excel:S.excel,calY,calM,month:$("#month").value,monthAuto:S.monthAuto,src:S.hrsSrc||""}));
+      wgBar("work",at);
+    } else {
+      if(!G.rows.length){ localStorage.removeItem(WG_KEY.gefen); wgBar("gefen",0); return; }
+      const at=Date.now();
+      localStorage.setItem(WG_KEY.gefen,JSON.stringify({v:1,at,rows:G.rows,month:$("#gMonth").value,monthAuto:G.monthAuto}));
+      wgBar("gefen",at);
+    }
+  }catch(e){}
+}
+function wgSave(kind){ if(_wgSuppress) return; clearTimeout(_wgT[kind]); _wgT[kind]=setTimeout(()=>wgSaveNow(kind),400); }
+function wgCancel(){ Object.values(_wgT).forEach(clearTimeout); _wgT={}; }
+async function wgStartNew(kind){
+  const label=kind==="work"?"כרטיס הנוכחות":"דוח הגפ״ן";
+  if(window.askConfirm && !(await askConfirm("למחוק את הטיוטה של "+label+" ולהתחיל חדש? השורות שמולאו יימחקו מהמכשיר.",{ok:"התחל חדש"}))) return;
+  _wgSuppress=true;
+  try{ localStorage.removeItem(WG_KEY[kind]); }catch(e){}
+  if(kind==="work"){ S.clock=[]; S.excel={}; S.rows=[]; S.monthAuto=true; autoMonth(); renderCal(); renderRows(); renderCheck(); markDone(); staleWork(); setStatus("#s3status","הטיוטה נמחקה. אפשר להתחיל כרטיס חדש.","ok"); }
+  else { G.rows=[]; G.monthAuto=true; gAutoMonth(); renderG(); staleGefen(); setStatus("#gStatus","הטיוטה נמחקה. אפשר להתחיל דוח חדש.","ok"); }
+  _wgSuppress=false; wgBar(kind,0); renderDash();
+}
+function wgRestore(){
+  _wgSuppress=true;
+  try{ const d=JSON.parse(localStorage.getItem(WG_KEY.work)||"null");
+    if(d&&(d.rows||[]).length||d&&(d.clock||[]).length){ S.rows=d.rows||[]; S.clock=d.clock||[]; S.excel=d.excel||{}; S.monthAuto=d.monthAuto!==false; S.hrsSrc=d.src||"";
+      if(d.calY&&d.calM){ calY=d.calY; calM=d.calM; }
+      if(d.month) $("#month").value=d.month; else autoMonth();
+      renderCal(); renderRows(); renderCheck(); wgBar("work",d.at||(window.SECV&&SECV.draftAt?SECV.draftAt(WG_KEY.work):0)); }
+  }catch(e){}
+  try{ const d=JSON.parse(localStorage.getItem(WG_KEY.gefen)||"null");
+    if(d&&(d.rows||[]).length){ G.rows=d.rows; G.monthAuto=d.monthAuto!==false;
+      if(d.month) $("#gMonth").value=d.month; else gAutoMonth();
+      renderG(); wgBar("gefen",d.at||(window.SECV&&SECV.draftAt?SECV.draftAt(WG_KEY.gefen):0)); }
+  }catch(e){}
+  _wgSuppress=false;
+}
+window.WGD={save:wgSave,saveNow:wgSaveNow,restore:wgRestore,startNew:wgStartNew,cancel:wgCancel,ageText:wgAgeText};
+
 /* שיתוף קבצים שעובד גם בדפדפן של סמסונג:
    סמסונג דוחה שיתוף של קובץ ששמו בעברית – אז שם הקובץ בשיתוף הוא באנגלית (בכרום נשאר השם העברי).
    אם השיתוף עדיין נכשל – הקובץ נפתח בצופה של הדפדפן, ומשם אפשר לשתף. */
@@ -1062,10 +1127,23 @@ function resetForm(k){ const F=FORMS[k];
 function loadDraft(k){ const F=FORMS[k]; try{ return JSON.parse(storeOf(F).getItem(F.key)||"null"); }catch(e){ return null; } }
 function saveDraft(k,opt){ const F=FORMS[k]; const s=readForm(k); F.volatile.forEach(id=>delete s.v[id]);
   const old=loadDraft(k)||{}; s.at=Date.now(); s.doneAt=(opt&&("doneAt" in opt))?opt.doneAt:(old.doneAt||0); if(opt&&opt.doneAt) s.at=opt.doneAt;
-  try{ storeOf(F).setItem(F.key,JSON.stringify(s)); }catch(e){} updateBadges(); renderDash(); }
+  try{ storeOf(F).setItem(F.key,JSON.stringify(s)); }catch(e){} formDraftBar(k); updateBadges(); renderDash(); }
 function formState(k){ const F=FORMS[k], d=loadDraft(k); if(!d) return "new";
   const started=F.core.some(id=>((d.v||{})[id]||"").trim());
   if(d.doneAt && d.doneAt>=d.at) return "done"; return started?"pending":"new"; }
+
+function formDraftBar(k){
+  const F=FORMS[k], d=loadDraft(k), host=$(F.sections[0]); if(!host) return;
+  let bar=document.getElementById(k+"DraftBar");
+  const started=d&&F.core.some(id=>((d.v||{})[id]||"").trim());
+  if(!d||!started||(d.doneAt&&d.doneAt>=d.at)){ if(bar) bar.remove(); return; }
+  if(!bar){ bar=document.createElement("div"); bar.id=k+"DraftBar"; bar.className="hint"; bar.setAttribute("role","status");
+    bar.style.cssText="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px";
+    const tx=document.createElement("span"); tx.className="wg-txt"; bar.appendChild(tx);
+    const b=document.createElement("button"); b.type="button"; b.textContent="התחל חדש"; b.onclick=()=>{ const c=$(F.clear); if(c) c.click(); }; bar.appendChild(b);
+    host.insertBefore(bar,host.children[1]||null); }
+  bar.querySelector(".wg-txt").textContent="💾 טיוטה שמורה במכשיר · עודכנה "+wgAgeText(d.at)+" · נשמרת אוטומטית ופגה אחרי 60 יום בלי שימוש.";
+}
 function clearAllDrafts(){ KINDS.forEach(k=>{ const F=FORMS[k]; try{ localStorage.removeItem(F.key); sessionStorage.removeItem(F.key); }catch(e){} resetForm(k); F.last=null; F.editing=null; $(F.drive).hidden=true; hidePdf(k); }); syncFormUi(); }
 let _draftT=null;
 document.addEventListener("input",e=>{ syncFormUi(); const k=KINDS.find(k=>FORMS[k].sections.some(sel=>e.target.closest&&e.target.closest(sel))); if(!k) return;
@@ -1084,7 +1162,7 @@ function prefillForm(k){
   if(k==="outside"){ const p=name.split(/\s+/).filter(Boolean); if(p.length){ set("owFirst",p[0]); set("owLast",p.slice(1).join(" ")); } set("owTz",tz); const sd=$("#owSigDate"); if(sd&&!sd.value) sd.value=todayISO(); }
   syncFormUi();
 }
-KINDS.forEach(k=>{ const F=FORMS[k]; const d=loadDraft(k); if(d) writeForm(k,d); prefillForm(k);
+KINDS.forEach(k=>{ const F=FORMS[k]; const d=loadDraft(k); if(d) writeForm(k,d); prefillForm(k); formDraftBar(k);
   const c=$(F.clear); if(c) c.onclick=()=>{ const keep=readForm(k); resetForm(k);
     F.text.filter(id=>F.keep.text.includes(id)).forEach(id=>{ $("#"+id).value=keep.v[id]; });
     F.radios.filter(n=>F.keep.radios.includes(n)).forEach(n=>document.querySelectorAll(`input[name="${n}"]`).forEach(el=>{ el.checked=(el.value===keep.r[n]); }));
@@ -1956,10 +2034,31 @@ async function onLogin(u){
   if(window.CK) CK.refresh();   // השעון קודם – בלי לחכות להורדת התבנית והפרופיל
   await cloudPullProfile(); await cloudPullTemplate(); await cloudPullSettings(); renderFiles();
 }
-function onLogout(){
-  cloud.user=null; cloudIndex=null; $("#files").hidden=true; $("#filesOff").hidden=false; ["att_name","att_tz","att_sig","att_tpl","att_school"].forEach(k=>store.set(k,null,true)); clearAllDrafts(); if(window.CK) CK.refresh();
-  $("#name").value=""; $("#tz").value=""; $("#school").value=""; G.rows=[]; renderG(); showSig(); loadTpl(); showAuth(false);
+/* יציאה: ניקוי מלא של נתוני המשתמש מהמכשיר (שלב 3) – כדי שלא יישארו למשתמש הבא ולא יעלו לחשבון אחר.
+   מוחק רק מפתחות של האפליקציה הזו; לא נוגע באפליקציות שכנות באותו origin ולא בהגדרות הנעילה/המראה.
+   מה שנשמר בענן לא נמחק ויחזור בכניסה הבאה של אותו משתמש. */
+function clearLocalUserData(){
+  wgCancel(); clearTimeout(_draftT);
+  const own=/^(att_|ck_|hd_|rk_|ds_|stu_|fav_|sg_|survey_ed_draft$|shpach_|my_forms$|maanak_|hofesh_|absence_|outside_|custom_|ab_attach$|work_|gefen_)/;
+  const ks=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&own.test(k)) ks.push(k); }
+  ks.forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
+  try{ indexedDB.deleteDatabase("ds_draft"); }catch(e){}
+  clearAllDrafts();
+  S.clock=[]; S.excel={}; S.rows=[]; S.monthAuto=true; G.rows=[]; G.monthAuto=true;
+  $("#name").value=""; $("#tz").value=""; $("#school").value=""; $("#month").value=""; $("#gMonth").value="";
+  wgBar("work",0); wgBar("gefen",0);
+  renderCal(); renderRows(); renderCheck(); renderG(); showSig(); loadTpl(); renderDash();
+  try{ if(window.HDF){ HDF.HD.rows=[]; HDF.HD.last=null; HDF.HD.lastPdf=null; const n=$("#hdName"); if(n) n.value=""; HDF.render(); } }catch(e){}
+  try{ if(window.RKF){ RKF.RK.rows=[]; const n=$("#rkName"); if(n) n.value=""; RKF.render(); } }catch(e){}
+  try{ if(window.DSF&&DSF.DS.pages.length) DSF.wipe(""); }catch(e){}
+  if(window.CK) CK.refresh();
 }
+function onLogout(){
+  cloud.user=null; cloudIndex=null; $("#files").hidden=true; $("#filesOff").hidden=false;
+  clearLocalUserData();
+  showAuth(false);
+}
+window.clearLocalUserData=clearLocalUserData;
 $("#login").onclick=async()=>{ setStatus("#authStatus","מתחבר…");
   const {error}=await cloud.sb.auth.signInWithPassword({email:$("#email").value.trim(),password:$("#pass").value});
   setStatus("#authStatus",error?authErr(error):"",error?"err":""); };
@@ -2049,13 +2148,13 @@ async function cloudLoadSnap(kind,m,ym){
   if(kind==="gefen"){
     setMode("gefen"); G.rows=j.rows||[]; G.monthAuto=false; $("#gMonth").value=j.month||monthLabel(ym);
     if(j.school){ $("#school").value=j.school; }
-    renderG(); setStatus("#gStatus",`${monthLabel(ym)} נטען מהענן: ${G.rows.length} שורות. אפשר לתקן ולהפיק מחדש.`,"ok");
+    renderG(); wgSaveNow("gefen"); setStatus("#gStatus",`${monthLabel(ym)} נטען מהענן: ${G.rows.length} שורות. אפשר לתקן ולהפיק מחדש.`,"ok");
     $("#g2").scrollIntoView({behavior:"smooth"});
   } else {
     setMode("work"); S.clock=j.clock||[]; S.excel=j.excel||{}; S.rows=j.rows||[]; S.monthAuto=false;
     $("#month").value=j.month||monthLabel(ym);
     if(j.calY&&j.calM){ calY=j.calY; calM=j.calM; } else { calY=+ym.slice(0,4); calM=+ym.slice(5,7); }
-    renderCal(); renderRows(); renderCheck(); markDone();
+    renderCal(); renderRows(); renderCheck(); markDone(); wgSaveNow("work");
     setStatus("#s3status",`${monthLabel(ym)} נטען מהענן: ${S.rows.length} ימים להשלמה. אפשר לתקן ולהפיק מחדש.`,"ok");
     $("#s4").scrollIntoView({behavior:"smooth"});
   }
@@ -2216,7 +2315,7 @@ $("#mfList").addEventListener("change",async()=>{
   setTimeout(()=>setStatus("#mfStatus",""),2500);
 });
 
-loadTpl(); showSig(); renderCal(); renderRows(); renderG(); renderDash(); applyMyForms();
+loadTpl(); showSig(); renderCal(); renderRows(); renderG(); wgRestore(); renderDash(); applyMyForms();
 cloudInit();
 /* באנר גרסה חדשה: כשה-SW החדש משתלט על דף פתוח, מציעים רענון – בלי לרענן לבד באמצע מילוי */
 function showUpdateBanner(){

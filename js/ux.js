@@ -149,9 +149,9 @@ var SEC = (function(){
   async function wipe(){
     if(window.SECV) await SECV.wipeLocal();
     else {   // גיבוי אם vault.js לא נטען: מוחקים רק את המפתחות של האפליקציה הזו
-      const own = /^(att_|ck_|hd_|rk_|ds_|sec_|stu_|fav_|my_forms$|ui_prefs$|dash_open$|maanak_|hofesh_|absence_|outside_|custom_|ab_attach$|drv_|ckFmt$)/, ks = [];
+      const own = /^(att_|ck_|hd_|rk_|ds_|sec_|stu_|fav_|sg_|survey_|shpach_|my_forms$|ui_prefs$|dash_open$|maanak_|hofesh_|absence_|outside_|custom_|ab_attach$|drv_|ckFmt$|work_|gefen_)/, ks = [];
       for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if(k && own.test(k)) ks.push(k); }
-      ks.forEach(k => localStorage.removeItem(k)); ["sv_h", "drv_tok"].forEach(k => { try{ sessionStorage.removeItem(k); }catch(_){} });
+      ks.forEach(k => localStorage.removeItem(k)); ["sv_h", "drv_tok", "sec_bio_asked"].forEach(k => { try{ sessionStorage.removeItem(k); }catch(_){} });
     }
     location.replace(location.pathname);
   }
@@ -203,7 +203,7 @@ var SEC = (function(){
     } else { delete c.bio; if(window.SECV) SECV.disableBio(); localStorage.setItem(KEY, JSON.stringify(c)); render(); setStatus("#secStatus", "הפתיחה בטביעת אצבע כובתה. הקוד ממשיך לעבוד.", "ok"); }
   });
   $s("#secWipe").onclick = async () => {
-    if(await askConfirm("למחוק מהמכשיר הזה את כל מה ש״הטפסים שלי״ שמרה בו: פרטים אישיים, חתימה, טיוטות והגדרות? מה שנשמר בענן לא יימחק. האפליקציות האחרות שלך לא מושפעות.", { ok: "מחיקה מהמכשיר" })) wipe();
+    if(await askConfirm("למחוק מהמכשיר הזה את כל מה ש״הטפסים שלי״ שמרה בו: פרטים אישיים, חתימה, טיוטות והגדרות?\n\nשים לב: מה שנשמר בענן לא נמחק — בכניסה הבאה לחשבון הפרטים, הקבצים והטיוטות שמסונכרנים לענן יחזרו למכשיר. טיוטות ששמורות רק במכשיר יימחקו לצמיתות. האפליקציות האחרות שלך לא מושפעות.", { ok: "מחיקה מהמכשיר" })) wipe();
   };
   render();
   /* טביעת אצבע שהופעלה לפני שהנתונים הוצפנו לא יכולה לפתוח את הכספת – מציעים להפעיל אותה מחדש, פעם אחת */

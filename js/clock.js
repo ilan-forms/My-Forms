@@ -82,8 +82,14 @@ function sanity(list, opts){ return sanityItems(list, opts).map(x => x.msg); }
 /* ---------- נתונים: ענן כשמחוברים, אחרת במכשיר ---------- */
 // cloud מוגדר ב-const בסקריפט הראשי, ולכן אינו window.cloud – בודקים אותו ישירות
 const cloudReady = () => { try{ return !!(cloud && cloud.sb && cloud.user); }catch(_){ return false; } };
+const CK_KEEP_DAYS = 400;   // רשומות שעון מקומיות ישנות מזה נמחקות מהמכשיר (הענן לא נוגע)
+function pruneLocalEntries(a, now){
+  const cut = new Date((now || Date.now()) - CK_KEEP_DAYS * 864e5).toISOString().slice(0, 10);
+  return (a || []).filter(x => !x || !x.work_date || x.work_date >= cut || (!x.time_out && !x.absence && x.time_in));
+}
 const local = {
-  all(){ try{ return JSON.parse(localStorage.getItem("ck_entries")||"[]"); }catch(_){ return []; } },
+  all(){ try{ const a = JSON.parse(localStorage.getItem("ck_entries")||"[]"); const b = pruneLocalEntries(a);
+    if(b.length !== a.length) localStorage.setItem("ck_entries", JSON.stringify(b)); return b; }catch(_){ return []; } },
   save(a){ try{ localStorage.setItem("ck_entries", JSON.stringify(a)); }catch(_){} }
 };
 const tmo = p => Promise.race([p, new Promise((_,rej) => setTimeout(() => rej(new Error("network timeout")), 9000))]);
@@ -1089,12 +1095,12 @@ async function loadGefenFromClock(){
 $("#gSrcLoad").onclick = loadGefenFromClock;
 $("#gSrcMonth").addEventListener("change", loadGefenFromClock);
 $("#gSrcWp").addEventListener("change", () => { store.set("att_gefen_wp", $("#gSrcWp").value, true); loadGefenFromClock(); });
-$("#gSrcMonth").value = workMonth();
+$("#gSrcMonth").value = todayISO().slice(0,7); // גפ"ן מתחיל בחודש הנוכחי, לא בחודש הכרטיס הקודם
 window.CKW = {
   // כשנכנסים לטופס: רשימת מקומות העבודה מתעדכנת, ואם הטופס ריק – נטען מהשעון
   enter(m){
     if(m === "work"){ fillSrcWp(); if(S.clock.length) loadFromClock(); }
-    if(m === "gefen"){ fillGWp(); if(!G.rows.length) loadGefenFromClock(); }
+    if(m === "gefen"){ fillGWp(); if(!G.rows.length){ $("#gSrcMonth").value = todayISO().slice(0,7); loadGefenFromClock(); } }
   },
   srcText(){ return S.hrsSrc === "clock" ? `בשעון הנוכחות שלך באפליקציה (${$("#srcWp").value || "כל המקומות"})` : S.hrsSrc === "excel" ? "בקובץ האקסל" : "בשעות שהזנת"; },
   afterClockFile(){ $("#srcMonth").value = workMonth(); if(S.hrsSrc === "clock") loadFromClock(); },

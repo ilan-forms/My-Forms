@@ -11,8 +11,8 @@
    ולא טוקן ההתחברות של Supabase (שמשותף לאפליקציות האחרות). */
 var SECV = (window.SECV && window.SECV.active) ? window.SECV : (function(){   // אחרי פתיחה – הקובץ נטען שוב בדף החדש; משאירים את הכספת הפתוחה
   "use strict";
-  var SENS = /^(att_name|att_tz|att_sig|att_school|maanak_form2|hofesh_form|absence_form|outside_form|custom_form|hd_draft|hd_mentees|hd_sched|rk_draft|rk_new|rk_insts|ab_attach|stu_fixed|ck_entries|ck_outbox|ck_today|ck_wps|ck_wp|ck_open)$/;
-  var DRAFT = /^(maanak_form2|hofesh_form|absence_form|outside_form|custom_form|hd_draft|rk_draft|rk_new)$/;
+  var SENS = /^(att_name|att_tz|att_sig|att_school|maanak_form2|hofesh_form|absence_form|outside_form|custom_form|hd_draft|hd_mentees|hd_sched|rk_draft|rk_new|rk_insts|ab_attach|stu_fixed|ck_entries|ck_outbox|ck_today|ck_wps|ck_wp|ck_open|work_draft|gefen_draft)$/;
+  var DRAFT = /^(maanak_form2|hofesh_form|absence_form|outside_form|custom_form|hd_draft|rk_draft|rk_new|work_draft|gefen_draft)$/;
   var EXPIRE_DAYS = 60;                       // טיוטה שלא נגעו בה 60 יום נמחקת
   var VKEY = "sec_vault", TKEY = "sec_draft_times", HKEY = "sv_h";
   var LS = window.localStorage, SS = window.sessionStorage, SP = Storage.prototype;
@@ -76,7 +76,7 @@ var SECV = (window.SECV && window.SECV.active) ? window.SECV : (function(){   //
   };
 
   /* ---------- מצב רגיל (בלי נעילה): רק תפוגת טיוטות ---------- */
-  if(mode === "plain"){ if(raw.get("rk_new") && !times.rk_new){ times.rk_new = Date.now(); try{ raw.set(TKEY, JSON.stringify(times)); }catch(_){} } var ch = false; Object.keys(times).forEach(function(k){ if(expired(k)){ raw.rem(k); delete times[k]; ch = true; } }); if(ch) try{ raw.set(TKEY, JSON.stringify(times)); }catch(_){} }
+  if(mode === "plain"){ ["rk_new","work_draft","gefen_draft"].forEach(function(k){ if(raw.get(k) && !times[k]) times[k] = Date.now(); }); try{ raw.set(TKEY, JSON.stringify(times)); }catch(_){} var ch = false; Object.keys(times).forEach(function(k){ if(expired(k)){ raw.rem(k); delete times[k]; ch = true; } }); if(ch) try{ raw.set(TKEY, JSON.stringify(times)); }catch(_){} }
 
   /* ---------- אחרי פתיחה: הנתונים עוברים מהדף הקודם בזיכרון, ונמחקים מיד מ-sessionStorage ---------- */
   try{ oRem.call(SS, HKEY); }catch(_){}   // שארית מגרסה קודמת, אם יש
@@ -95,7 +95,7 @@ var SECV = (window.SECV && window.SECV.active) ? window.SECV : (function(){   //
     if(!res) throw new Error("LOAD");
     var html = await res.text();
     var m = got.m;
-    if(m.rk_new && !times.rk_new){ times.rk_new = Date.now(); try{ raw.set(TKEY, JSON.stringify(times)); }catch(_){} }
+    ["rk_new","work_draft","gefen_draft"].forEach(function(k){ if(m[k] && !times[k]) times[k] = Date.now(); }); try{ raw.set(TKEY, JSON.stringify(times)); }catch(_){}
     Object.keys(m).forEach(function(x){ if(expired(x)) delete m[x]; });
     /* מיגרציה: מפתח רגיש שעדיין שמור גלוי (מגרסה קודמת, או שנוסף לרשימה) – נספג לכספת והעותק הגלוי נמחק */
     var stray = [];
@@ -172,11 +172,11 @@ var SECV = (window.SECV && window.SECV.active) ? window.SECV : (function(){   //
   }
 
   /* ---------- מחיקת הנתונים של האפליקציה הזו בלבד (בלי לגעת באפליקציות האחרות באותו דומיין) ---------- */
-  var OWN = /^(att_|ck_|hd_|rk_|ds_|sec_|stu_|fav_|sg_|survey_|shpach_|my_forms$|ui_prefs$|dash_open$|maanak_|hofesh_|absence_|outside_|custom_|ab_attach$|drv_|ckFmt$)/;
+  var OWN = /^(att_|ck_|hd_|rk_|ds_|sec_|stu_|fav_|sg_|survey_|shpach_|my_forms$|ui_prefs$|dash_open$|maanak_|hofesh_|absence_|outside_|custom_|ab_attach$|drv_|ckFmt$|work_|gefen_)/;
   async function wipeLocal(){
     var ks = []; for(var i = 0; i < LS.length; i++){ var k = LS.key(i); if(k && OWN.test(k)) ks.push(k); }
     ks.forEach(function(k){ raw.rem(k); });
-    ["sv_h", "drv_tok"].forEach(function(k){ try{ oRem.call(SS, k); }catch(_){} });   // רק המפתחות של האפליקציה הזו
+    ["sv_h", "drv_tok", "sec_bio_asked"].forEach(function(k){ try{ oRem.call(SS, k); }catch(_){} });   // רק המפתחות של האפליקציה הזו
     ["ds_draft", "sv_dev"].forEach(function(n){ try{ indexedDB.deleteDatabase(n); }catch(_){} });
     try{ var cks = await caches.keys(); for(var j = 0; j < cks.length; j++) if(/^mmale-tfasim/.test(cks[j])) await caches.delete(cks[j]); }catch(_){}
     M = null; K = null; mode = "plain"; wiped = true;   // עד הטעינה מחדש – לא כותבים שוב (למשל שמירה אוטומטית ביציאה מהדף)
@@ -240,6 +240,7 @@ var SECV = (window.SECV && window.SECV.active) ? window.SECV : (function(){   //
     /* נעילה: מוחקים את הזיכרון וטוענים מחדש למסך הפתיחה */
     lockNow: function(){ M = null; K = null; Kraw = null; mode = "cold"; try{ oRem.call(SS, HKEY); }catch(_){} location.reload(); },
     wipeLocal: wipeLocal,
+    draftAt: function(k){ return times[k] || 0; },
     /* הצפנה של אובייקטים לאחסון אחר (טיוטת חתימה על מסמך ב-IndexedDB) */
     sealObj: async function(obj){ if(!K) return null; var s = JSON.stringify(obj, function(k, v){ if(v instanceof ArrayBuffer || ArrayBuffer.isView(v)) return { __ab: b64(new Uint8Array(v.buffer ? v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength) : v)) }; return v; });
       var b = await seal(K, enc.encode(s)); return { sv: 1, iv: b.iv, ct: b.ct }; },

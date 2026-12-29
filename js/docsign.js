@@ -756,7 +756,7 @@ document.addEventListener("visibilitychange", () => { if(document.visibilityStat
 window.addEventListener("pagehide", () => { if(draftT) saveDraftNow(); });
 
 try{ if(localStorage.getItem("ds_priv")) setPriv(true); }catch(_){}
-window.DSF = { DS, buildPdf, addItem, textPng, renderPages, openFill, fieldOrder, saveDraftNow, restoreDraft, enter(){ restoreDraft(); if(cloud.user) dsRenderFiles().catch(() => {}); } };
+window.DSF = { DS, wipe: wipeAll, buildPdf, addItem, textPng, renderPages, openFill, fieldOrder, saveDraftNow, restoreDraft, enter(){ restoreDraft(); if(cloud.user) dsRenderFiles().catch(() => {}); } };
 restoreDraft();
 if(cloud.user) dsRenderFiles().catch(() => {});
 })();

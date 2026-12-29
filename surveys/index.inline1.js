@@ -16,7 +16,11 @@
   const form = $("#survey");
   R.renderSurvey(form, def);
   const draftKey = "survey_draft_" + id;
-  try { const d = JSON.parse(localStorage.getItem(draftKey) || "null"); if (d) { R.fill(form, def, d.answers); if (d.name && $("#respName")) $("#respName").value = d.name; } } catch (e) {}
+  const DRAFT_MAX = 60 * 864e5;   // טיוטת מילוי שלא נגעו בה 60 יום נמחקת
+  try { let d = JSON.parse(localStorage.getItem(draftKey) || "null");
+    if (d && !d.at) { d.at = Date.now(); localStorage.setItem(draftKey, JSON.stringify(d)); }   // טיוטה ישנה בלי חותמת – מתחילים לספור מהיום
+    if (d && Date.now() - d.at > DRAFT_MAX) { localStorage.removeItem(draftKey); d = null; }
+    if (d) { R.fill(form, def, d.answers); if (d.name && $("#respName")) $("#respName").value = d.name; } } catch (e) {}
 
   // שם הממלא נזכר מהמילוי הקודם (למשל מי שממלא כמה פעמים ברצף)
   try { const nm = localStorage.getItem("survey_name_" + id); if (nm && $("#respName") && !$("#respName").value) $("#respName").value = nm; } catch (e) {}
@@ -26,7 +30,7 @@
   const upd = () => {
     const ans = R.collect(form, def);
     $("#progFill").style.width = Math.round(R.progress(def, ans) * 100) + "%";
-    try { localStorage.setItem(draftKey, JSON.stringify({ answers: ans, name: $("#respName") ? $("#respName").value : "" })); } catch (e) {}
+    try { localStorage.setItem(draftKey, JSON.stringify({ answers: ans, name: $("#respName") ? $("#respName").value : "", at: Date.now() })); } catch (e) {}
   };
   form.addEventListener("input", upd); form.addEventListener("change", upd); upd();
 
