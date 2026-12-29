@@ -184,7 +184,7 @@ $("#hdMonth").addEventListener("change", showPrompt);
 /* ---------- מילוי התבנית ---------- */
 function b64bytes(b){ const s = atob(b), u = new Uint8Array(s.length); for(let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 async function buildDocx(data){
-  const zip = await JSZip.loadAsync(b64bytes(HD_TPL));
+  await ensureJSZip(); const zip = await JSZip.loadAsync(b64bytes(HD_TPL));
   const doc = new DOMParser().parseFromString(await zip.file("word/document.xml").async("string"), "application/xml");
   const T = el => el.getElementsByTagNameNS(W, "t");
   const setT = (t, v) => { t.textContent = v; t.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve"); };
@@ -256,7 +256,7 @@ async function preCheckHd(data){
 $("#hdMake").onclick = async () => {
   const btn = $("#hdMake"); btn.disabled = true; setStatus("#hdStatus", "בונה את הקובץ…");
   try{
-    if(!window.JSZip) throw new Error("ספריית הוורד לא נטענה. בדוק את החיבור לאינטרנט ונסה שוב.");
+    await ensureJSZip();
     const data = collect();
     if(!(await preCheckHd(data))){ setStatus("#hdStatus", "ההפקה בוטלה. אפשר לתקן את השורות ולהפיק שוב.", "err"); btn.disabled = false; return; }
     const blob = await buildDocx(data);

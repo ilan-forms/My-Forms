@@ -16,6 +16,8 @@ const store = {
 const _lazy={};
 function loadScriptOnce(src){ if(!_lazy[src]) _lazy[src]=new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=()=>{ delete _lazy[src]; rej(new Error("טעינת "+src+" נכשלה")); }; document.head.appendChild(s); }); return _lazy[src]; }
 window.ensureXlsx=()=>window.XLSX?Promise.resolve():loadScriptOnce("lib/xlsx.full.min.js");
+window.ensureJSZip=()=>window.JSZip?Promise.resolve():loadScriptOnce("lib/jszip.min.js");
+window.ensureStudents=()=>window.STU?Promise.resolve():loadScriptOnce("js/students.js");
 window.ensureTemplates=async()=>{ if(typeof MAANAK_B64!=="undefined") return; await loadScriptOnce("js/templates.js"); if(typeof MAANAK_B64==="undefined"){ delete _lazy["js/templates.js"]; await loadScriptOnce("js/templates.js?v=2"); } if(typeof MAANAK_B64==="undefined") throw new Error("טעינת התבניות נכשלה. סגור ופתח את האפליקציה."); };
 /* מטפל שגיאות גלובלי: הודעה בעברית בלי נתונים אישיים, עם העתקת פרטים טכניים */
 let _errShown=false;
@@ -348,7 +350,7 @@ function bytesToB64(a){ let s=""; for(let i=0;i<a.length;i+=0x8000) s+=String.fr
 function loadTpl(){ const c=store.get("att_tpl"); $("#tplReset").hidden=!c; if(!c&&typeof TEMPLATE_B64==="undefined") return new Uint8Array(); return b64ToBytes(c||TEMPLATE_B64); }
 $("#tplFile").onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
   const bytes=new Uint8Array(await f.arrayBuffer());
-  try{ const z=await JSZip.loadAsync(bytes); if(!z.file("word/document.xml")) throw 0; store.set("att_tpl",bytesToB64(bytes)); loadTpl(); setStatus("#s5status","התבנית הוחלפה.","ok"); }
+  try{ await ensureJSZip(); const z=await JSZip.loadAsync(bytes); if(!z.file("word/document.xml")) throw 0; store.set("att_tpl",bytesToB64(bytes)); loadTpl(); setStatus("#s5status","התבנית הוחלפה.","ok"); }
   catch(err){ setStatus("#s5status","זה לא נראה כמו קובץ וורד תקין.","err"); } e.target.value=""; };
 $("#tplReset").onclick=()=>{ store.set("att_tpl",null); loadTpl(); setStatus("#s5status","חזרנו לתבנית המקורית.","ok"); };
 
@@ -437,7 +439,7 @@ function fillGefen(doc,data){
   return data.rows.length;
 }
 async function buildDocx(data,kind){
-  await ensureTemplates();
+  await ensureTemplates(); await ensureJSZip();
   let sigPos=null;
   const zip=await JSZip.loadAsync(kind==="gefen"?b64ToBytes(GEFEN_B64):loadTpl());
   const xml=await zip.file("word/document.xml").async("string");
@@ -530,7 +532,7 @@ let lastFile=null;
 $("#make").onclick=async()=>{
   const btn=$("#make"); btn.disabled=true; setStatus("#s5status","בודק לפני הפקה…");
   try{
-    if(!window.JSZip) throw new Error("ספריית הוורד לא נטענה. בדוק את החיבור לאינטרנט ונסה שוב.");
+    await ensureJSZip();
     if(!S.rows.length) throw new Error("עדיין לא סומנו ימים בלוח בשלב 3.");
     const pdfData={month:$("#month").value.trim(),name:$("#name").value.trim(),tz:$("#tz").value.trim(),
       rows:S.rows.map(r=>({date:r.date,in:r.in,out:r.out,note:noteOf(r)}))};
@@ -616,7 +618,7 @@ let gLast=null;
 $("#gMake").onclick=async()=>{
   const btn=$("#gMake"); btn.disabled=true; setStatus("#gMakeStatus","בודק לפני הפקה…");
   try{
-    if(!window.JSZip) throw new Error("ספריית הוורד לא נטענה. בדוק את החיבור לאינטרנט ונסה שוב.");
+    await ensureJSZip();
     const rows=G.rows.filter(r=>r.date);
     if(!rows.length) throw new Error("אין שורות בדוח. טען את השעות משעון הנוכחות או הוסף שורה.");
     const bad=rows.filter(r=>toMin(r.in)==null||toMin(r.out)==null).length;
@@ -1284,7 +1286,7 @@ const CUSTOM=(function(){
   // בפסקה מימין לשמאל ערכי היישור הם לוגיים: בלי jc = צמוד לימין
   const P=(runs,o)=>{ o=o||{}; const jc=o.jc==="start"?"":`<w:jc w:val="${o.jc||"both"}"/>`; return `<w:p><w:pPr><w:bidi/><w:spacing w:before="${o.before||0}" w:after="${o.after==null?120:o.after}" w:line="${o.line||320}" w:lineRule="auto"/>${jc}</w:pPr>${runs}</w:p>`; };
   async function tpl(v){
-    const z=new JSZip(), rels=[], CM=360000; let nPic=0;
+    await ensureJSZip(); const z=new JSZip(), rels=[], CM=360000; let nPic=0;
     const media={};   // חתימות באצבע: קובץ תמונה אחד לכל חתימה
     for(const x of v.sigs||[]){ const im=await loadImg(x.src).catch(()=>null); if(!im) continue;
       const rid="rIdCuSig"+x.n, file=`media/cu_sig_${x.n}.png`; z.file("word/"+file,b64ToBytes(x.src.split(",")[1]));
@@ -1672,7 +1674,7 @@ var ABATT = (function(){
   }
   // עמוד שני בוורד: מעבר עמוד ותמונת המסמך בגודל העמוד
   async function addToDocx(blob){
-    if(!cur) return blob;
+    if(!cur) return blob; await ensureJSZip();
     const zip=await JSZip.loadAsync(blob), RID="rIdAbAttach", CM=360000;
     let cx=Math.round(15.9*CM), cy=Math.round(cx*cur.h/cur.w); const maxH=Math.round(23.6*CM); if(cy>maxH){ cy=maxH; cx=Math.round(cy*cur.w/cur.h); }
     const A="http://schemas.openxmlformats.org/drawingml/2006/main", PIC="http://schemas.openxmlformats.org/drawingml/2006/picture";
@@ -1722,7 +1724,7 @@ function sigRun(rid,cx,cy,n){ cx=Math.round(cx); cy=Math.round(cy); const A="htt
     `<pic:nvPicPr><pic:cNvPr id="0" name="signature.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>`+
     `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`; }
 async function fillTemplate(b64,vals,sel,sig){
-  if(!window.JSZip) throw new Error("ספריית הוורד לא נטענה. בדוק את החיבור לאינטרנט ונסה שוב.");
+  await ensureJSZip();
   if(!b64) throw new Error("תבנית הטופס לא נטענה.");
   const zip=await JSZip.loadAsync(b64ToBytes(b64));
   let xml=await zip.file("word/document.xml").async("string");
@@ -1904,7 +1906,7 @@ function setMode(m){
   if(m==="hadracha"&&window.HDF) HDF.enter();
   if(m==="rikuz"&&window.RKF) RKF.enter();
   if(m==="docsign"&&window.DSF) DSF.enter();
-  if(m==="stu"&&window.STU) STU.enter();
+  if(m==="stu"){ if(window.STU) STU.enter(); else ensureStudents().then(()=>{ if(document.body.dataset.mode==="stu"&&window.STU) STU.enter(); }).catch(()=>{}); }
   if((m==="work"||m==="gefen")&&window.CKW&&CKW.enter) setTimeout(()=>CKW.enter(m),0);
   renderDash();
 }

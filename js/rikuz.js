@@ -271,7 +271,7 @@ $("#rkName").addEventListener("input", () => { staleRk(); fillInsts(); });
 function b64bytes(b){ const s = atob(b), u = new Uint8Array(s.length); for(let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 const MARK = "X";
 async function buildDocx(data){
-  const zip = await JSZip.loadAsync(b64bytes(RK_TPL));
+  await ensureJSZip(); const zip = await JSZip.loadAsync(b64bytes(RK_TPL));
   const doc = new DOMParser().parseFromString(await zip.file("word/document.xml").async("string"), "application/xml");
   const setT = (t, v) => { t.textContent = v; t.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve"); };
   [...doc.getElementsByTagNameNS(W, "t")].forEach(t => {
@@ -344,7 +344,7 @@ async function preCheckRk(){
 $("#rkMake").onclick = async () => {
   const btn = $("#rkMake"); btn.disabled = true; setStatus("#rkStatus", "בונה את הקובץ…");
   try{
-    if(!window.JSZip) throw new Error("ספריית הוורד לא נטענה. בדוק את החיבור לאינטרנט ונסה שוב.");
+    await ensureJSZip();
     const data = collect();
     if(!(await preCheckRk())){ setStatus("#rkStatus", "ההפקה בוטלה. אפשר לתקן את השורות ולהפיק שוב.", "err"); btn.disabled = false; return; }
     const blob = await buildDocx(data), n = new Date();
