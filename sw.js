@@ -1,8 +1,9 @@
 /* Service Worker – הטפסים שלי PWA (כולל עבודה בלי אינטרנט) */
-// הגרסה מתעדכנת אוטומטית (tools/sw-version.mjs) לפי תוכן כל הקבצים שנשמרים מראש
-const CACHE = "mmale-tfasim-f16268c84f";
+// מטמון מפוצל: קוד (מתעדכן לפי תוכן, tools/sw-version.mjs) וספריות/PDF (קבוע).
+// עדכון קוד קטן מוריד רק את הקוד, לא שוב כ־10MB של ספריות.
+const CACHE = "mmale-tfasim-3bdbbabb9d";
+const LIB_CACHE = "mmale-tfasim-lib-v1";
 const PRECACHE = [
-  "./",
   "./index.html",
   "./index.handlers.js",
   "./index.inline1.js",
@@ -21,9 +22,6 @@ const PRECACHE = [
   "./shortcut-in.png",
   "./shortcut-out.png",
   "./shortcut-consent.png",
-  "./outside_work_form.pdf",
-  "./stu_n8.pdf",
-  "./stu_n612.pdf",
   // הקוד של האפליקציה
   "./js/vault.js",
   "./js/dialogs.js",
@@ -41,7 +39,6 @@ const PRECACHE = [
   "./js/design.js",
   // הדפים המשניים
   "./sign.html",
-  "./consent/",
   "./consent/index.html",
   "./consent/index.inline1.js",
   "./surveys/admin.html",
@@ -58,6 +55,9 @@ const PRECACHE = [
 // הספריות נשמרות בתוך האתר עצמו (lib/) ולא נטענות מ-CDN – כדי שאף שרת חיצוני לא יוכל להחליף אותן.
 // כולן נשמרות מראש, כך שגם הפקת Word/Excel/PDF וחתימה עובדות בפעם הראשונה בלי אינטרנט.
 const LIBS = [
+  "./outside_work_form.pdf",
+  "./stu_n8.pdf",
+  "./stu_n612.pdf",
   "./lib/supabase.min.js",
   "./lib/591.supabase.js",
   "./lib/jszip.min.js",
@@ -78,22 +78,26 @@ const CDN = /^(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|
 
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
-    const c = await caches.open(CACHE);
-    await Promise.all(PRECACHE.map((u) => c.add(u).catch(() => {})));      // קובץ חסר לא מפיל את ההתקנה
-    await Promise.all(LIBS.map((u) => c.add(u).catch(() => {})));
+    const c = await caches.open(CACHE), lc = await caches.open(LIB_CACHE);
+    const failed = [];
+    await Promise.all(PRECACHE.map((u) => c.add(u).catch(() => failed.push(u))));
+    // ספריות ו־PDF: רק מה שחסר — בעדכון קוד הן כבר במטמון ולא יורדות שוב
+    await Promise.all(LIBS.map(async (u) => { if (!(await lc.match(u))) await lc.add(u).catch(() => failed.push(u)); }));
+    if (failed.length) console.warn("precache failed:", failed.join(", "));
     await self.skipWaiting();
   })());
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("mmale-tfasim-") && k !== CACHE).map((k) => caches.delete(k))))   // רק מטמוני האפליקציה הזו – לא של אפליקציות שכנות באותו origin
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("mmale-tfasim-") && k !== CACHE && k !== LIB_CACHE).map((k) => caches.delete(k))))   // רק מטמוני האפליקציה הזו – לא של אפליקציות שכנות באותו origin
       .then(() => self.clients.claim())
   );
 });
 
 const isTestFile = (url) => /test/i.test(url.pathname);   // קבצי גרסת בדיקה לא נשמרים במטמון
-const put = (req, res) => { if (res && (res.ok || res.type === "opaque") && !isTestFile(new URL(req.url))) { const c = res.clone(); caches.open(CACHE).then((x) => x.put(req, c)); } return res; };
+const isLib = (url) => /\/(lib\/[^/]+|[^/]+\.pdf)$/.test(url.pathname);
+const put = (req, res) => { const url = new URL(req.url); if (res && (res.ok || res.type === "opaque") && !isTestFile(url)) { const c = res.clone(); caches.open(isLib(url) ? LIB_CACHE : CACHE).then((x) => x.put(req, c)); } return res; };
 // מפתח שמירה לדף: רק שורש האפליקציה נשמר כ-index.html הראשי; תיקיות אחרות (consent/) נשמרות בנפרד
 const ROOT = new URL("./", self.location).pathname;
 const pageKey = (url) => url.pathname === ROOT ? "./index.html" : url.origin + url.pathname + (/\/$/.test(url.pathname) ? "index.html" : "");

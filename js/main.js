@@ -2,10 +2,32 @@ const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const HEB_MONTHS = ["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
 const $ = s => document.querySelector(s);
 try{ localStorage.removeItem("drv_tok"); }catch(_){}   // טוקן Google Drive נשמר רק ל-session (נמחק כשסוגרים את הדפדפן)
+let _storeWarned=false;
+function storeWarn(){ if(_storeWarned) return; _storeWarned=true;
+  const d=document.createElement("div"); d.setAttribute("role","alert");
+  d.style.cssText="position:fixed;inset-inline:12px;bottom:12px;z-index:9999;background:#7f1d1d;color:#fff;padding:12px 14px;border-radius:12px;font:inherit";
+  d.textContent="שמירה מקומית נכשלה — כנראה שאחסון המכשיר מלא. כדאי לגבות ולפנות מקום, כי טיוטות עלולות לא להישמר.";
+  document.body&&document.body.appendChild(d); setTimeout(()=>d.remove(),12000); }
 const store = {
   get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
-  set(k,v,quiet){ try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k,v); }catch(e){} if(!quiet&&window.cloudOnChange) cloudOnChange(k,v); }
+  set(k,v,quiet){ try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k,v); }catch(e){ storeWarn(); } if(!quiet&&window.cloudOnChange) cloudOnChange(k,v); }
 };
+/* טעינה עצלה: ספריות כבדות נטענות רק כשצריך אותן, אבל נשארות ב־precache לאופליין */
+const _lazy={};
+function loadScriptOnce(src){ if(!_lazy[src]) _lazy[src]=new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=()=>{ delete _lazy[src]; rej(new Error("טעינת "+src+" נכשלה")); }; document.head.appendChild(s); }); return _lazy[src]; }
+window.ensureXlsx=()=>window.XLSX?Promise.resolve():loadScriptOnce("lib/xlsx.full.min.js");
+window.ensureTemplates=()=>typeof MAANAK_B64!=="undefined"?Promise.resolve():loadScriptOnce("js/templates.js");
+/* מטפל שגיאות גלובלי: הודעה בעברית בלי נתונים אישיים, עם העתקת פרטים טכניים */
+let _errShown=false;
+function globalError(msg){ if(_errShown) return; _errShown=true;
+  const d=document.createElement("div"); d.setAttribute("role","alert");
+  d.style.cssText="position:fixed;inset-inline:12px;bottom:12px;z-index:9999;background:#1f2937;color:#fff;padding:12px 14px;border-radius:12px;font:inherit;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
+  const tx=document.createElement("span"); tx.textContent="אירעה שגיאה לא צפויה. אפשר להמשיך לעבוד; אם משהו לא עובד, רענן את הדף."; d.appendChild(tx);
+  const b=document.createElement("button"); b.type="button"; b.textContent="העתק פרטים";
+  b.onclick=()=>{ try{ navigator.clipboard.writeText(String(msg||"").slice(0,500)); b.textContent="הועתק ✓"; }catch(e){} };
+  d.appendChild(b); document.body&&document.body.appendChild(d); setTimeout(()=>{ d.remove(); _errShown=false; },15000); }
+window.addEventListener("error",e=>{ if(e&&e.message) globalError(e.message+" @ "+(e.filename||"")+":"+(e.lineno||"")); });
+window.addEventListener("unhandledrejection",e=>{ globalError(e&&e.reason&&(e.reason.message||String(e.reason))); });
 function setStatus(id,msg,kind){ const el=$(id); el.textContent=msg||""; el.className="status"+(kind?" "+kind:""); }
 const pad2 = n => String(n).padStart(2,"0");
 
@@ -199,12 +221,12 @@ function loadClockBytes(bytes){
   return rows.map(r=>r.date);
 }
 $("#xlsFile").onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
-  try{ if(!window.XLSX) throw new Error("nolib"); const bytes=new Uint8Array(await f.arrayBuffer());
+  try{ await ensureXlsx(); const bytes=new Uint8Array(await f.arrayBuffer());
     const dates=loadHoursBytes(bytes);
   }catch(err){ setStatus("#s3status","לא הצלחתי לקרוא את הקובץ.","err"); }
   e.target.value=""; };
 $("#clockFile").onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
-  try{ if(!window.XLSX) throw new Error("nolib"); const bytes=new Uint8Array(await f.arrayBuffer());
+  try{ await ensureXlsx(); const bytes=new Uint8Array(await f.arrayBuffer());
     const dates=loadClockBytes(bytes);
   }catch(err){ setStatus("#clockStatus","לא הצלחתי לקרוא את הקובץ.","err"); }
   e.target.value=""; };
@@ -323,7 +345,7 @@ $("#name").addEventListener("input",markDone);
 /* ---------- step 5: docx ---------- */
 function b64ToBytes(b){ const s=atob(b), a=new Uint8Array(s.length); for(let i=0;i<s.length;i++) a[i]=s.charCodeAt(i); return a; }
 function bytesToB64(a){ let s=""; for(let i=0;i<a.length;i+=0x8000) s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000)); return btoa(s); }
-function loadTpl(){ const c=store.get("att_tpl"); $("#tplReset").hidden=!c; return b64ToBytes(c||TEMPLATE_B64); }
+function loadTpl(){ const c=store.get("att_tpl"); $("#tplReset").hidden=!c; if(!c&&typeof TEMPLATE_B64==="undefined") return new Uint8Array(); return b64ToBytes(c||TEMPLATE_B64); }
 $("#tplFile").onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
   const bytes=new Uint8Array(await f.arrayBuffer());
   try{ const z=await JSZip.loadAsync(bytes); if(!z.file("word/document.xml")) throw 0; store.set("att_tpl",bytesToB64(bytes)); loadTpl(); setStatus("#s5status","התבנית הוחלפה.","ok"); }
@@ -415,6 +437,7 @@ function fillGefen(doc,data){
   return data.rows.length;
 }
 async function buildDocx(data,kind){
+  await ensureTemplates();
   let sigPos=null;
   const zip=await JSZip.loadAsync(kind==="gefen"?b64ToBytes(GEFEN_B64):loadTpl());
   const xml=await zip.file("word/document.xml").async("string");
@@ -876,6 +899,7 @@ function canvasToPdf(cs){   // עמוד אחד או כמה (מערך של קנב
   return new Blob(parts,{type:"application/pdf"});
 }
 async function buildPdf(kind,d){
+  if(kind==="hofesh") await ensureTemplates();
   if(kind==="outside") return OUTW.build(d);   // ה-PDF המקורי (3 עמודים) עם שכבת הערכים על הראשון
   await pdfFonts();
   const s=store.get("att_sig"); const sig=s?await loadImg(s).catch(()=>null):null;
@@ -1127,7 +1151,7 @@ function resetForm(k){ const F=FORMS[k];
 function loadDraft(k){ const F=FORMS[k]; try{ return JSON.parse(storeOf(F).getItem(F.key)||"null"); }catch(e){ return null; } }
 function saveDraft(k,opt){ const F=FORMS[k]; const s=readForm(k); F.volatile.forEach(id=>delete s.v[id]);
   const old=loadDraft(k)||{}; s.at=Date.now(); s.doneAt=(opt&&("doneAt" in opt))?opt.doneAt:(old.doneAt||0); if(opt&&opt.doneAt) s.at=opt.doneAt;
-  try{ storeOf(F).setItem(F.key,JSON.stringify(s)); }catch(e){} formDraftBar(k); updateBadges(); renderDash(); }
+  try{ storeOf(F).setItem(F.key,JSON.stringify(s)); }catch(e){ storeWarn(); } formDraftBar(k); updateBadges(); renderDash(); }
 function formState(k){ const F=FORMS[k], d=loadDraft(k); if(!d) return "new";
   const started=F.core.some(id=>((d.v||{})[id]||"").trim());
   if(d.doneAt && d.doneAt>=d.at) return "done"; return started?"pending":"new"; }
@@ -1780,7 +1804,7 @@ async function cloudDeleteForm(f){
 }
 async function makeForm(k){
   const F=FORMS[k], btn=$(F.btn); btn.disabled=true; setStatus(F.status,"בונה את הקובץ…");
-  try{
+  try{ await ensureTemplates();
     const snap=readForm(k), d=F.data(snap); if(d.error) throw new Error(d.error);
     const sig=await sigData();
     let blob=F.build?await F.build(d,sig):await fillTemplate(F.tpl(),d.vals,d.sel,sig);

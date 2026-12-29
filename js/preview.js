@@ -47,7 +47,7 @@
     if(kind==="outside") return OUTW.pageCanvases(d);   // כל עמודי המקור, שכבה על הראשון
     await pdfFonts();
     const s=store.get("att_sig"); const sig=s?await loadImg(s).catch(()=>null):null;
-    const logo=kind==="hofesh"?await loadImg("data:image/png;base64,"+HAIFA_LOGO_B64).catch(()=>null):null;
+    const logo=kind==="hofesh"?await (window.ensureTemplates?ensureTemplates().then(()=>loadImg("data:image/png;base64,"+HAIFA_LOGO_B64)):loadImg("data:image/png;base64,"+HAIFA_LOGO_B64)).catch(()=>null):null;
     const {c,x}=pdfCanvas(); const extra=[];
     if(kind==="custom"){ await CUSTOM.preload(d); drawCustomPdf(x,d,sig,extra); }
     else if(kind==="gefen") drawGefen(x,d,sig);

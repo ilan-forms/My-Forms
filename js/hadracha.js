@@ -150,7 +150,7 @@ if($("#hdFile")) $("#hdFile").onchange = async ev => {
   let added = 0, dup = 0, bad = 0; const ms = mentees();
   for(const f of files){
     let rows = [];
-    try{ if(!window.XLSX) throw new Error(); rows = importBytes(new Uint8Array(await f.arrayBuffer())); }catch(_){ bad++; continue; }
+    try{ await ensureXlsx(); rows = importBytes(new Uint8Array(await f.arrayBuffer())); }catch(_){ bad++; continue; }
     if(!rows.length){ bad++; continue; }
     rows.forEach(x => {
       if(HD.rows.some(r => r.date === x.date && (r.name||"").trim() === x.name)){ dup++; return; }
@@ -387,7 +387,7 @@ function schParse(bytes){
 $("#schFile").onchange = async ev => {
   const files = [...ev.target.files]; ev.target.value = ""; if(!files.length) return;
   let all = [], bad = 0, sess = [];
-  for(const f of files){ try{ if(!window.XLSX) throw 0; const b = new Uint8Array(await f.arrayBuffer()), r = schParse(b);
+  for(const f of files){ try{ await ensureXlsx(); const b = new Uint8Array(await f.arrayBuffer()), r = schParse(b);
     if(r.length){ all.push(...r); continue; }
     const s2 = importBytes(b); if(s2.length) sess.push(...s2); else bad++; }catch(_){ bad++; } }
   if(sess.length){   // קובץ של מפגשי הדרכה (תאריך, שם המודרך, תפקיד…) – נכנס ישר לרשימת המפגשים

@@ -140,8 +140,10 @@ console.log("עבודה בלי אינטרנט");
   const p4 = await ctx4.newPage(); const e4 = []; p4.on("pageerror", (e) => e4.push(e.message));
   await p4.goto(URL0); await p4.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 }).catch(() => {});
   await p4.waitForTimeout(4000);   // שהשמירה מראש תסתיים
-  const cached = await p4.evaluate(async () => { const c = await caches.open((await caches.keys()).find((k) => k.startsWith("mmale-tfasim"))); const want = ["lib/docx.umd.js", "lib/exceljs.min.js", "lib/pdf.worker.min.js", "lib/mammoth.browser.min.js", "js/main.js", "surveys/admin.html", "sign.html"];
-    const miss = []; for (const w of want) if (!(await c.match(new URL(w, location.href).href))) miss.push(w); return miss; });
+  const swText = await readFile(join(ROOT, "sw.js"), "utf8");
+  const want = [...swText.matchAll(/"\.\/([^"]+)"/g)].map((m) => m[1]).filter((x) => x && !x.endsWith("/"));
+  const cached = await p4.evaluate(async (want) => { const miss = [];
+    for (const w of want) if (!(await caches.match(new URL(w, location.href).href))) miss.push(w); return miss; }, [...new Set(want)]);
   cached.length ? bad("לא נשמרו מראש: " + cached.join(", ")) : ok("כל הספריות והדפים נשמרו מראש");
   await ctx4.setOffline(true); await p4.reload(); await p4.waitForTimeout(2000);
   const up = await p4.evaluate(() => typeof FORMS !== "undefined");
@@ -150,7 +152,10 @@ console.log("עבודה בלי אינטרנט");
     await p4.evaluate(() => { document.body.classList.remove("locked"); setMode("maanak"); }); await p4.waitForTimeout(300);
     await p4.click(await p4.evaluate(() => FORMS.maanak.btn)); await p4.waitForTimeout(400);
     const dl = p4.waitForEvent("download", { timeout: 15000 }).catch(() => null); await p4.click("#preOk"); const d = await dl;
-    d ? ok("הפקת Word בלי אינטרנט: " + d.suggestedFilename()) : bad("הפקת Word בלי אינטרנט נכשלה");
+    if (d) { const path = await d.path(); const buf = path ? await readFile(path) : null;
+      const isDocx = buf && buf.length > 5000 && buf[0] === 0x50 && buf[1] === 0x4b && buf.includes("word/document.xml");
+      isDocx ? ok("הפקת Word בלי אינטרנט, תוכן תקין: " + d.suggestedFilename() + " (" + buf.length + " בייט)") : bad("קובץ Word אופליין חשוד: " + (buf ? buf.length : 0) + " בייט"); }
+    else bad("הפקת Word בלי אינטרנט נכשלה");
   }
   e4.length ? bad("שגיאות אופליין: " + e4.join(" | ")) : ok("בלי שגיאות JS באופליין");
   await ctx4.close();

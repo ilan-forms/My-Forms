@@ -26,7 +26,7 @@ $("#sgSend").onclick = async () => {
   try{
     await pdfFonts();
     const s = store.get("att_sig"), sig = s ? await loadImg(s).catch(() => null) : null;
-    const logo = await loadImg("data:image/png;base64," + HAIFA_LOGO_B64).catch(() => null);
+    const logo = await (window.ensureTemplates?ensureTemplates().then(()=>loadImg("data:image/png;base64," + HAIFA_LOGO_B64)):loadImg("data:image/png;base64," + HAIFA_LOGO_B64)).catch(() => null);
     const { c, x } = pdfCanvas(); drawHofeshPdf(x, d.pdf, sig, logo);
     const sm = document.createElement("canvas"); sm.width = 900; sm.height = Math.round(900 * c.height / c.width);
     sm.getContext("2d").drawImage(c, 0, 0, sm.width, sm.height);
@@ -113,10 +113,10 @@ async function produce(r, btn){
     const snap = data.form, res = data.result || {}, d = FORMS.hofesh.data(snap), mv = mgrVals(res);
     let msig = null, msigImg = null;
     if(res.sig){ msigImg = await loadImg(res.sig).catch(() => null); if(msigImg) msig = { bytes: b64ToBytes(res.sig.split(",")[1]), w: msigImg.naturalWidth, h: msigImg.naturalHeight }; }
-    const docx = await fillTemplate(HOFESH_B64, { ...d.vals, ...mv, __msig: msig }, d.sel, await sigData());
+    await ensureTemplates(); const docx = await fillTemplate(HOFESH_B64, { ...d.vals, ...mv, __msig: msig }, d.sel, await sigData());
     await pdfFonts();
     const s = store.get("att_sig"), sig = s ? await loadImg(s).catch(() => null) : null;
-    const logo = await loadImg("data:image/png;base64," + HAIFA_LOGO_B64).catch(() => null);
+    const logo = await (window.ensureTemplates?ensureTemplates().then(()=>loadImg("data:image/png;base64," + HAIFA_LOGO_B64)):loadImg("data:image/png;base64," + HAIFA_LOGO_B64)).catch(() => null);
     const { c, x } = pdfCanvas(); drawHofeshPdf(x, { ...d.pdf, vals: { ...d.pdf.vals, ...mv, __msigImg: msigImg } }, sig, logo);
     const pdf = canvasToPdf(c);
     const base = `בקשת_יציאה_לחופש_${slug(d.who) || "טופס"}_חתומה_${todayISO()}`;
