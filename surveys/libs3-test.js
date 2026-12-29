@@ -1,1 +1,0 @@
-(function(){var d=document.createElement("div");d.textContent="גרסת בדיקה – ספריות סבב ג׳ · v1";d.style.cssText="position:fixed;top:0;inset-inline:0;z-index:99999;background:#7c2d12;color:#fff;text-align:center;padding:4px;font-size:13px";document.body.appendChild(d);})();
