@@ -26,7 +26,7 @@ window.ensurePdfjs=()=>{ if(window.pdfjsLib) return Promise.resolve(window.pdfjs
     return window.pdfjsLib; })().catch(e=>{ delete _lazy.pdfjs; throw e; });
   return _lazy.pdfjs; };
 window.ensureJSZip=()=>window.JSZip?Promise.resolve():loadScriptOnce("lib/jszip.min.js");
-window.ensureStudents=()=>window.STU?Promise.resolve():loadScriptOnce("js/students-libs-test.js?v=1");
+window.ensureStudents=()=>window.STU?Promise.resolve():loadScriptOnce("js/students-libs-test.js?v=2");
 window.ensureTemplates=async()=>{ if(typeof MAANAK_B64!=="undefined") return; await loadScriptOnce("js/templates.js"); if(typeof MAANAK_B64==="undefined"){ delete _lazy["js/templates.js"]; await loadScriptOnce("js/templates.js?v=2"); } if(typeof MAANAK_B64==="undefined") throw new Error("טעינת התבניות נכשלה. סגור ופתח את האפליקציה."); };
 /* מטפל שגיאות גלובלי: הודעה בעברית בלי נתונים אישיים, עם העתקת פרטים טכניים */
 let _errShown=false;
