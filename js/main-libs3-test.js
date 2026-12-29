@@ -25,7 +25,7 @@ window.ensurePdfjs=()=>{ if(window.pdfjsLib) return Promise.resolve(window.pdfjs
     window.pdfjsLib={...m,getDocument:src=>gd({wasmUrl:base+"wasm/",...(typeof src==="object"?src:{url:src})})};
     return window.pdfjsLib; })().catch(e=>{ delete _lazy.pdfjs; throw e; });
   return _lazy.pdfjs; };
-window.ensureJSZip=()=>window.JSZip?Promise.resolve():loadScriptOnce("lib/jszip-libs3-test.min.js?v=1");
+window.ensureJSZip=()=>window.JSZip?Promise.resolve():loadScriptOnce("lib/jszip.min.js");
 window.ensureStudents=()=>window.STU?Promise.resolve():loadScriptOnce("js/students.js");
 window.ensureTemplates=async()=>{ if(typeof MAANAK_B64!=="undefined") return; await loadScriptOnce("js/templates.js"); if(typeof MAANAK_B64==="undefined"){ delete _lazy["js/templates.js"]; await loadScriptOnce("js/templates.js?v=2"); } if(typeof MAANAK_B64==="undefined") throw new Error("טעינת התבניות נכשלה. סגור ופתח את האפליקציה."); };
 /* מטפל שגיאות גלובלי: הודעה בעברית בלי נתונים אישיים, עם העתקת פרטים טכניים */
@@ -502,7 +502,7 @@ async function buildDocx(data,kind){
     const CM=360000;
     const A="http://schemas.openxmlformats.org/drawingml/2006/main", PIC="http://schemas.openxmlformats.org/drawingml/2006/picture";
     const gefenSig=kind==="gefen";
-    let cx=Math.round((gefenSig?2.0:3.6)*CM), cy2=Math.round(cx*h/w); const maxCy=(gefenSig?0.65:1.1)*CM; if(cy2>maxCy){ cy2=Math.round(maxCy); cx=Math.round(cy2*w/h); }
+    let cx=Math.round((gefenSig?2.6:3.6)*CM), cy2=Math.round(cx*h/w); const maxCy=(gefenSig?1.1:1.1)*CM; if(cy2>maxCy){ cy2=Math.round(maxCy); cx=Math.round(cy2*w/h); }
     // page text width from the section properties (twips -> EMU)
     const sect=elsW(doc,"pgSz")[0], mar=elsW(doc,"pgMar")[0]; const ga=(el,n)=>el?+(el.getAttributeNS(W,n)||el.getAttribute("w:"+n)||0):0;
     const textW=((ga(sect,"w")||11906)-(ga(mar,"left")||1800)-(ga(mar,"right")||1800))*635;
@@ -2367,5 +2367,5 @@ window.showUpdateBanner=showUpdateBanner;
 if("serviceWorker" in navigator && location.protocol.startsWith("http")){
   let hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(hadController) showUpdateBanner(); hadController=true; });
-  /* גרסת בדיקה: בלי רישום SW */
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
