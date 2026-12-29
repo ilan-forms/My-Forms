@@ -2,7 +2,7 @@
 // מטמון מפוצל: קוד (מתעדכן לפי תוכן, tools/sw-version.mjs) וספריות/PDF (קבוע).
 // עדכון קוד קטן מוריד רק את הקוד, לא שוב כ־10MB של ספריות.
 const CACHE = "mmale-tfasim-7a075ae7bc";
-const LIB_CACHE = "mmale-tfasim-lib-v3";
+const LIB_CACHE = "mmale-tfasim-lib-v4";
 const PRECACHE = [
   "./index.html",
   "./index.handlers.js",
@@ -59,7 +59,6 @@ const LIBS = [
   "./stu_n8.pdf",
   "./stu_n612.pdf",
   "./lib/supabase.min.js",
-  "./lib/591.supabase.js",
   "./lib/jszip.min.js",
   "./lib/xlsx.full.min.js",
   "./lib/xlsx-style.min.js",
