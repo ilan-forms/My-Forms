@@ -11,7 +11,8 @@
    ולא טוקן ההתחברות של Supabase (שמשותף לאפליקציות האחרות). */
 var SECV = (window.SECV && window.SECV.active) ? window.SECV : (function(){   // אחרי פתיחה – הקובץ נטען שוב בדף החדש; משאירים את הכספת הפתוחה
   "use strict";
-  var SENS = /^(att_name|att_tz|att_sig|att_school|maanak_form2|hofesh_form|absence_form|outside_form|custom_form|hd_draft|hd_mentees|hd_sched|rk_draft|rk_new|rk_insts|ab_attach|stu_fixed|ck_entries|ck_outbox|ck_today|ck_wps|ck_wp|ck_open|work_draft|gefen_draft)$/;
+  var SENS_KEYS = ["att_name","att_tz","att_sig","att_school","maanak_form2","hofesh_form","absence_form","outside_form","custom_form","hd_draft","hd_mentees","hd_sched","rk_draft","rk_new","rk_insts","ab_attach","stu_fixed","ck_entries","ck_outbox","ck_today","ck_wps","ck_wp","ck_open","work_draft","gefen_draft"];
+  var SENS = new RegExp("^(" + SENS_KEYS.join("|") + ")$");
   var DRAFT = /^(maanak_form2|hofesh_form|absence_form|outside_form|custom_form|hd_draft|rk_draft|rk_new|work_draft|gefen_draft)$/;
   var EXPIRE_DAYS = 60;                       // טיוטה שלא נגעו בה 60 יום נמחקת
   var VKEY = "sec_vault", TKEY = "sec_draft_times", HKEY = "sv_h";
@@ -188,7 +189,9 @@ var SECV = (window.SECV && window.SECV.active) ? window.SECV : (function(){   //
   return {
     get active(){ return mode === "open"; },
     get bioKind(){ return V && V.bio ? V.bio.kind : null; },
-    SENS: SENS, OWN: OWN,
+    SENS: SENS, OWN: OWN, sensKeys: SENS_KEYS,
+    /* לגיבוי: מחכה שכל כתיבה מוצפנת ממתינה תסתיים, כדי שהעותק בכספת יהיה עדכני */
+    flush: async function(){ while(busy) await new Promise(function(r){ setTimeout(r, 30); }); await persist(); },
     /* הפעלה: מצפין את מה שכבר שמור ומוחק את הגרסה הגלויה */
     enable: async function(pin){
       if(mode === "open"){ return this.changePin(pin); }
