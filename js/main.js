@@ -676,7 +676,7 @@ function pdfCanvas(){
   const c=document.createElement("canvas"); c.width=A4W*PDF_SCALE; c.height=A4H*PDF_SCALE;
   const x=c.getContext("2d"); x.scale(PDF_SCALE,PDF_SCALE);
   x.fillStyle="#fff"; x.fillRect(0,0,A4W,A4H); x.fillStyle="#000"; x.strokeStyle="#000"; x.lineWidth=1;
-  x.direction="rtl"; x.textBaseline="middle"; return {c,x};
+  x.direction="rtl"; x.textBaseline="middle"; x.__tl=[]; c.__tl=x.__tl; return {c,x};
 }
 const pf=(bold,size)=>`${bold?"700 ":""}${size}px ${PDF_FONT}`;
 /*DRAW_ISSUES_START*/
@@ -693,7 +693,10 @@ async function withDrawIssues(fn){ const c={list:[],seen:new Set()}; DRAW_ISSUE_
   try{ await fn(); } finally{ const i=DRAW_ISSUE_STACK.indexOf(c); if(i>=0) DRAW_ISSUE_STACK.splice(i,1); }
   return c.list; }
 /*DRAW_ISSUES_END*/
-function ptext(x,str,px,py,o){ o=o||{}; x.font=pf(o.bold,o.size||13); x.textAlign=o.align||"right"; x.fillText(String(str==null?"":str),px,py); return x.measureText(String(str==null?"":str)).width; }
+function ptext(x,str,px,py,o){ o=o||{}; x.font=pf(o.bold,o.size||13); x.textAlign=o.align||"right"; const s=String(str==null?"":str); x.fillText(s,px,py); const w=x.measureText(s).width;
+  /* שכבת טקסט נסתרת ב-PDF: כל טקסט מצויר נרשם עם מיקומו, ו-canvasToPdf מטמיע אותו בלתי נראה מעל התמונה */
+  if(x.__tl&&s.trim()) x.__tl.push({t:s,x:px,y:py,size:o.size||13,w,align:o.align||"right"});
+  return w; }
 // text inside a cell [x0,x1]: shrink if needed, then split into two lines.
 // o.label (שם שדה בעברית) מפעיל דיווח לאספן האזהרות: כתב קטן מ-8, או שורה שנייה שעדיין גולשת מהתא.
 function pcell(x,str,x0,x1,y0,h,o){
@@ -884,27 +887,82 @@ function drawHofeshMgr(x,v){   // חלק ב׳ כפי שהמנהלת מילאה (
 
 /* PDF בלי ספרייה חיצונית: עמוד A4 מצויר על canvas ונארז כתמונת JPEG בתוך קובץ PDF מינימלי.
    כך זה עובד גם בלי אינטרנט ובכל דפדפן (כולל Safari באייפד). */
-function canvasToPdf(cs){   // עמוד אחד או כמה (מערך של קנבסים)
+function canvasToPdf(cs){   // עמוד אחד או כמה (מערך של קנבסים), עם שכבת טקסט נסתרת
   cs=Array.isArray(cs)?cs:[cs];
   const enc=new TextEncoder(), parts=[], offs=[]; let len=0;
   const put=b=>{ parts.push(b); len+=b.length; }, str=t=>put(enc.encode(t));
   const obj=(n,body)=>{ offs[n]=len; str(n+" 0 obj\n"+body+"\nendobj\n"); };
+  /* גופנים לשכבה הנסתרת: Helvetica מובנה עם קידוד מותאם ו-ToUnicode, כך שהטקסט
+     ניתן לחיפוש ולהעתקה בעברית בלי קובץ גופן. הגליפים בלתי נראים (מצב 3),
+     לכן צורתם לא חשובה; הרוחב מותאם במיקום עם Tz. */
+  const chars=[]; const seen=new Set();
+  cs.forEach(c=>(c.__tl||[]).forEach(r=>{ for(const ch of r.t) if(!seen.has(ch)){ seen.add(ch); chars.push(ch); } }));
+  const fonts=[]; for(let i=0;i<chars.length;i+=200) fonts.push(chars.slice(i,i+200));
+  if(!fonts.length) fonts.push([]);
+  const codeOf=new Map(); fonts.forEach((f,fi)=>f.forEach((ch,i)=>codeOf.set(ch,{f:fi,code:32+i})));
+  /* סדר חזותי: הגליפים מסודרים משמאל לימין כמו על הדף, אחרת חילוץ הטקסט מתהפך.
+     אלגוריתם דו-כיווני מפושט לשורה אחת: עברית רמה 1, ספרות/לטינית רמה 2 בבסיס RTL. */
+  const visualOrder=s=>{
+    const cs=[...s]; if(!/[\u0590-\u05FF]/.test(s)) return s;
+    const cls=c=>/[\u0590-\u05FF]/.test(c)?"R":/[A-Za-z0-9]/.test(c)?"L":"N";
+    const lv=cs.map(c=>cls(c)==="R"?1:cls(c)==="L"?2:0);
+    for(let i=0;i<lv.length;i++) if(!lv[i]){ let a=1,b=1;
+      for(let j=i-1;j>=0;j--) if(lv[j]){a=lv[j];break;}
+      for(let j=i+1;j<lv.length;j++) if(lv[j]){b=lv[j];break;}
+      lv[i]=a===b?a:1; }
+    const max=Math.max(...lv);
+    for(let l=max;l>=1;l--){ let i=0;
+      while(i<cs.length){ if(lv[i]>=l){ let j=i; while(j<cs.length&&lv[j]>=l) j++;
+        const seg=cs.slice(i,j).reverse(); cs.splice(i,j-i,...seg); i=j; } else i++; } }
+    return cs.join(""); };
+  const hexRun=s0=>{ const s=visualOrder(s0); let cur=-1,out=""; const segs=[];
+    for(const ch of s){ const m=codeOf.get(ch); if(!m) continue;
+      if(m.f!==cur){ if(out) segs.push({f:cur,hex:out}); cur=m.f; out=""; }
+      out+=m.code.toString(16).padStart(2,"0"); }
+    if(out) segs.push({f:cur,hex:out}); return segs; };
   str("%PDF-1.4\n");
-  const N=cs.length, kids=cs.map((_,i)=>(3+i*3)+" 0 R").join(" ");
+  const N=cs.length, F=fonts.length, fontBase=3+N*3;
+  const kids=cs.map((_,i)=>(3+i*3)+" 0 R").join(" ");
   obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
   obj(2,"<< /Type /Pages /Kids ["+kids+"] /Count "+N+" >>");
   cs.forEach((c,i)=>{
+    const g=c.__tlGeom||{pageW:595.28,pageH:841.89,imgX:0,imgY:0,imgW:595.28,imgH:841.89,coordW:A4W,coordH:A4H};
     const url=c.toDataURL("image/jpeg",0.92), b64=url.split(",")[1];
     if(!b64) throw new Error("הדפדפן לא הצליח לצייר את העמוד");
     const bin=atob(b64), jpg=new Uint8Array(bin.length); for(let j=0;j<bin.length;j++) jpg[j]=bin.charCodeAt(j);
     const p=3+i*3, im=p+1, ct=p+2;
-    obj(p,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 "+im+" 0 R >> >> /Contents "+ct+" 0 R >>");
+    const fontRes=fonts.map((_,fi)=>"/F"+fi+" "+(fontBase+fi*2)+" 0 R").join(" ");
+    obj(p,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+g.pageW+" "+g.pageH+"] /Resources << /XObject << /Im0 "+im+" 0 R >> /Font << "+fontRes+" >> >> /Contents "+ct+" 0 R >>");
     offs[im]=len; str(im+" 0 obj\n<< /Type /XObject /Subtype /Image /Width "+c.width+" /Height "+c.height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+jpg.length+" >>\nstream\n");
     put(jpg); str("\nendstream\nendobj\n");
-    const content="q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
-    obj(ct,"<< /Length "+content.length+" >>\nstream\n"+content+"\nendstream");
+    let content="q "+g.imgW+" 0 0 "+g.imgH+" "+g.imgX+" "+g.imgY+" cm /Im0 Do Q\n";
+    const sx=g.imgW/g.coordW, sy=g.imgH/g.coordH;
+    (c.__tl||[]).forEach(r=>{
+      const sizePt=Math.max(4,r.size*sy), targetW=Math.max(1,r.w*sx);
+      const left=r.align==="center"?r.x-r.w/2:r.align==="left"?r.x:r.x-r.w;
+      const X=(g.imgX+left*sx).toFixed(2), Y=(g.imgY+g.imgH-(r.y+r.size*0.35)*sy).toFixed(2);
+      const segs=hexRun(r.t); if(!segs.length) return;
+      const totalChars=[...r.t].length;
+      let xOff=0;
+      segs.forEach(sg=>{ const n=sg.hex.length/2, segW=targetW*n/totalChars;
+        const tz=Math.min(1000,Math.max(10,segW/(n*0.6*sizePt)*100)).toFixed(1);
+        content+="BT /F"+sg.f+" "+sizePt.toFixed(2)+" Tf 3 Tr "+tz+" Tz 1 0 0 1 "+(Number(X)+xOff).toFixed(2)+" "+Y+" Tm <"+sg.hex+"> Tj ET\n";
+        xOff+=segW; });
+    });
+    obj(ct,"<< /Length "+enc.encode(content).length+" >>\nstream\n"+content+"\nendstream");
   });
-  const total=3+N*3, xref=len; let t="xref\n0 "+total+"\n0000000000 65535 f \n";
+  fonts.forEach((f,fi)=>{
+    const n=fontBase+fi*2, last=31+f.length;
+    const diffs=f.map((_,i)=>"/g"+(32+i)).join(" ");
+    const widths=f.map(()=>600).join(" ");
+    obj(n,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /FirstChar 32 /LastChar "+last+" /Widths ["+widths+"] /Encoding << /Type /Encoding /Differences [32 "+diffs+"] >> /ToUnicode "+(n+1)+" 0 R >>");
+    let cmap="/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<20> <"+last.toString(16).padStart(2,"0")+">\nendcodespacerange\n";
+    for(let i=0;i<f.length;i+=100){ const chunk=f.slice(i,i+100);
+      cmap+=chunk.length+" beginbfchar\n"+chunk.map((ch,j)=>"<"+(32+i+j).toString(16).padStart(2,"0")+"> <"+[...ch].map(c=>c.codePointAt(0).toString(16).padStart(4,"0")).join("")+">").join("\n")+"\nendbfchar\n"; }
+    cmap+="endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend";
+    obj(n+1,"<< /Length "+enc.encode(cmap).length+" >>\nstream\n"+cmap+"\nendstream");
+  });
+  const total=fontBase+F*2, xref=len; let t="xref\n0 "+total+"\n0000000000 65535 f \n";
   for(let i=1;i<total;i++) t+=String(offs[i]).padStart(10,"0")+" 00000 n \n";
   str(t+"trailer\n<< /Size "+total+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF");
   return new Blob(parts,{type:"application/pdf"});

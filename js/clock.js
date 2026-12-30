@@ -673,8 +673,7 @@ function reportHTML(rep){
 /* טעינת ספריות רק כשצריך */
 const LIBS = { docx: [["lib/docx.umd.js","docx"]],
   xlsx: [["lib/exceljs.min.js","ExcelJS"]],
-  pdf: [["lib/html2canvas.min.js","html2canvas"],
-        ["lib/jspdf.umd.min.js","jspdf"]] };
+  pdf: [["lib/html2canvas.min.js","html2canvas"]] };
 function needLib(fmt){
   return Promise.all(LIBS[fmt].map(([src, g]) => window[g] ? null : new Promise((res, rej) => {
     const s = document.createElement("script"); s.src = src;
@@ -809,26 +808,57 @@ async function htmlPdf(html){
   const el = host.firstElementChild;
   try{
     if(document.fonts && document.fonts.ready) await document.fonts.ready;
-    const scale = 2, top0 = el.getBoundingClientRect().top;
+    const scale = 2, elRect = el.getBoundingClientRect(), top0 = elRect.top;
+    /* שכבת טקסט נסתרת: מיקומי הטקסט מה-DOM, באותן קואורדינטות של הצילום */
+    const runs = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node;
+    while((node = walker.nextNode())){
+      const txt = node.nodeValue.replace(/\s+/g, " ").trim();
+      if(!txt) continue;
+      const range = document.createRange(); range.selectNodeContents(node);
+      const rects = [...range.getClientRects()].filter(r => r.width > 1 && r.height > 1);
+      if(!rects.length) continue;
+      const fs = parseFloat(getComputedStyle(node.parentElement).fontSize) || 13;
+      if(rects.length === 1){
+        const r = rects[0];
+        runs.push({ t: txt, x: (r.right - elRect.left) * scale, y: (r.top + r.height / 2 - top0) * scale,
+          size: fs * scale, w: r.width * scale, align: "right" });
+      } else {
+        /* טקסט רב-שורתי: מחלקים מילים בין שורות לפי רוחב יחסי */
+        const words = txt.split(" "), totalW = rects.reduce((s, r) => s + r.width, 0);
+        let wi = 0;
+        rects.forEach((r, ri) => {
+          const share = ri === rects.length - 1 ? words.length - wi
+            : Math.max(1, Math.round(words.length * r.width / totalW));
+          const part = words.slice(wi, wi + share).join(" "); wi += share;
+          if(part) runs.push({ t: part, x: (r.right - elRect.left) * scale, y: (r.top + r.height / 2 - top0) * scale,
+            size: fs * scale, w: r.width * scale, align: "right" });
+        });
+      }
+    }
     const canvas = await html2canvas(el, { scale, backgroundColor: "#ffffff", useCORS: true, logging: false,
       scrollX: 0, scrollY: -window.scrollY, windowWidth: 900, windowHeight: Math.max(1200, el.scrollHeight + 40) });
     // נקודות שבהן מותר לשבור עמוד: סוף כל שורה / כותרת / שורת חתימה
     const breaks = [...el.querySelectorAll("tr, h1, h2, .meta, .sign, p")].map(n => Math.round((n.getBoundingClientRect().bottom - top0) * scale)).sort((a, b) => a - b);
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-    const M = 8, pw = 210 - 2 * M, ph = 297 - 2 * M, pagePx = Math.floor(canvas.width * ph / pw);
-    let y = 0, first = true;
+    const M = 8 * 72 / 25.4, pw = (210 - 16) * 72 / 25.4, ph = (297 - 16) * 72 / 25.4;
+    const pagePx = Math.floor(canvas.width * ph / pw);
+    const slices = [];
+    let y = 0;
     while(y < canvas.height - 2){
       let end = Math.min(canvas.height, y + pagePx);
       if(end < canvas.height){ const ok = breaks.filter(b => b > y + 40 && b <= end); if(ok.length) end = ok[ok.length - 1]; }
       const part = document.createElement("canvas"); part.width = canvas.width; part.height = end - y;
       const cx = part.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, part.width, part.height);
       cx.drawImage(canvas, 0, y, canvas.width, end - y, 0, 0, canvas.width, end - y);
-      if(!first) pdf.addPage(); first = false;
-      pdf.addImage(part.toDataURL("image/jpeg", 0.95), "JPEG", M, M, pw, (end - y) * pw / canvas.width);
+      const imgH = (end - y) * pw / canvas.width;
+      part.__tl = runs.filter(r => r.y >= y && r.y < end).map(r => ({ ...r, y: r.y - y }));
+      part.__tlGeom = { pageW: 595.28, pageH: 841.89, imgX: M, imgY: 841.89 - M - imgH,
+        imgW: pw, imgH, coordW: canvas.width, coordH: end - y };
+      slices.push(part);
       y = end;
     }
-    return pdf.output("blob");
+    return canvasToPdf(slices);
   } finally { host.remove(); }
 }
 
