@@ -184,10 +184,12 @@ function parseClock(buf){
   for(const rows of readSheets(buf)){
     const h=findHeader(rows,{...COL, status:[/סטטוס|פעילות|חריגה|status|סיבה|הער/,false]});
     if(!h) continue; const {idx}=h;
+    const codeCols=rows[h.row].map((x,j)=>/קוד דיווח/.test(String(x))?j:-1).filter(j=>j>=0);
     const yh=yearIn(rows)||+(Object.keys(S.excel).sort()[0]||"").slice(0,4)||null;
     for(const r of rows.slice(h.row+1)){
       const iso=normDate(r[idx.date],yh); if(!iso) continue;
-      out.push({date:iso,in:normTime(r[idx.in]),out:normTime(r[idx.out]),status:idx.status>=0?String(r[idx.status]||"").trim():""});
+      const code=codeCols.map(j=>String(r[j]||"").trim()).filter(Boolean).join("; ");
+      out.push({date:iso,in:normTime(r[idx.in]),out:normTime(r[idx.out]),status:idx.status>=0?String(r[idx.status]||"").trim():"",code});
     }
     if(out.length) break;
   }
@@ -201,6 +203,7 @@ function clockMissing(c){
   if(!!c.in!==!!c.out) return !c.in?"in":"out";
   if(c.in&&c.out) return null;
   // no punch at all
+  if(/העדרות ללא רשות|היעדרות ללא רשות/.test(c.code||"")) return "off";
   if(ABSENT.test(c.status)||/לא\s*נסגר|חסר|שגיאה/.test(c.status)) return "both";
   if(!c.status.trim()) return "both";      // a listed work day with no punch and no explanation
   if(COVERED.test(c.status)) return null;
@@ -246,14 +249,14 @@ $("#copyPrompt").onclick=async()=>{ try{ await navigator.clipboard.writeText($("
 /* ---------- step 3: calendar ---------- */
 const MISS={in:"חסרה החתמת כניסה",out:"חסרה החתמת יציאה",both:"חסרה החתמת כניסה ויציאה"};
 const OFF_NOTE={sick:"יום מחלה",vac:"יום חופשה",off:""};
-const autoNote = r => r.unit || (isOff(r.miss) ? OFF_NOTE[r.miss] : "");
+const autoNote = r => r.unit || r.codeNote || (isOff(r.miss) ? OFF_NOTE[r.miss] : "");
 const noteOf = r => r.noteEdited ? r.note : autoNote(r);
 let calY, calM; // month 1-12
 (function initCal(){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); calY=d.getFullYear(); calM=d.getMonth()+1; })();
 function newRow(iso,miss,c){ // c = clock row or null
   const x=S.excel[iso]||{}; const cin=c?c.in:"", cout=c?c.out:"";
   if(!cin&&!cout&&!isOff(miss)&&offKind(iso)) miss=offKind(iso);
-  if(isOff(miss)) return {date:iso, miss, cin:"", cout:"", in:"", out:"", inX:false, outX:false, unit:unitOf(iso), note:"", noteEdited:false, absent:!!(c&&!c.in&&!c.out)};
+  if(isOff(miss)) return {date:iso, miss, cin:"", cout:"", in:"", out:"", inX:false, outX:false, unit:unitOf(iso), codeNote:(c&&/העדרות ללא רשות|היעדרות ללא רשות/.test(c.code||""))?c.code:"", note:"", noteEdited:false, absent:!!(c&&!c.in&&!c.out)};
   const keepIn = miss==="out" && cin, keepOut = miss==="in" && cout;   // the punch that DID register
   return {date:iso, miss, cin:keepIn?cin:"", cout:keepOut?cout:"",
     in: keepIn?cin:(x.in||""), out: keepOut?cout:(x.out||""),
