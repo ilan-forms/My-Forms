@@ -155,10 +155,10 @@ const adminUrl = (id) => new URL("./admin.html?res=" + id, location.href).href;
 let shareS = null;
 async function openShare(s) { shareS = s; $("#shTitle").textContent = s.title; $("#shMail").value = ""; $("#shStatus").textContent = ""; $("#sh").hidden = false; await renderShares(); setTimeout(() => $("#shMail").focus(), 50); }
 async function renderShares() {
-  const { data, error } = await sb.from("survey_shares").select("id,email,created_at").eq("survey_id", shareS.id).order("created_at");
+  const { data, error } = await sb.from("survey_shares").select("id,email,created_at,notify_email").eq("survey_id", shareS.id).order("created_at");
   if (error) { $("#shList").innerHTML = `<div class="muted">${esc(error.message)}</div>`; return; }
   st.shares[shareS.id] = (data || []).map((x) => x.email);
-  $("#shList").innerHTML = (data || []).length ? data.map((x) => `<div class="sh-row"><span dir="ltr">${esc(x.email)}</span><span class="row" style="gap:6px"><button class="btn ghost sm" data-shwa="${esc(x.email)}" title="שליחת הקישור בוואטסאפ">וואטסאפ</button><button class="ico" data-shdel="${x.id}" title="ביטול השיתוף" aria-label="ביטול השיתוף עם ${esc(x.email)}">✕</button></span></div>`).join("")
+  $("#shList").innerHTML = (data || []).length ? data.map((x) => `<div class="sh-row"><span dir="ltr">${esc(x.email)}</span><span class="row" style="gap:6px"><label style="display:flex;align-items:center;gap:4px;font-size:13px"><input type="checkbox" data-shmail="${x.id}" ${x.notify_email ? "checked" : ""}> מייל על תשובה חדשה</label><button class="btn ghost sm" data-shwa="${esc(x.email)}" title="שליחת הקישור בוואטסאפ">וואטסאפ</button><button class="ico" data-shdel="${x.id}" title="ביטול השיתוף" aria-label="ביטול השיתוף עם ${esc(x.email)}">✕</button></span></div>`).join("")
     : '<div class="muted" style="font-size:14px">השאלון עוד לא שותף עם אף אחד.</div>';
 }
 const shMsg = () => `שיתפתי איתך את התוצאות של השאלון "${shareS.title}".\nכניסה עם המייל שלך (דרך Google או מייל וסיסמה):\n${adminUrl(shareS.id)}`;
@@ -178,6 +178,12 @@ $("#shList").addEventListener("click", async (e) => {
   if (!await askConfirm("לבטל את השיתוף? הוא לא יוכל לראות יותר את התוצאות.")) return;
   const { error } = await sb.from("survey_shares").delete().eq("id", d.dataset.shdel); if (error) { showAlert(error.message); return; }
   toast("השיתוף בוטל"); renderShares();
+});
+$("#shList").addEventListener("change", async (e) => {
+  const c = e.target.closest("[data-shmail]"); if (!c) return;
+  const { error } = await sb.from("survey_shares").update({ notify_email: c.checked }).eq("id", c.dataset.shmail);
+  if (error) { c.checked = !c.checked; showAlert("ההגדרה לא נשמרה: " + error.message); return; }
+  toast(c.checked ? "✓ השותף יקבל מייל על כל תשובה חדשה" : "המיילים לשותף כובו");
 });
 $("#shClose").onclick = () => { $("#sh").hidden = true; loadList(); };
 $("#signup").onclick = async () => {
